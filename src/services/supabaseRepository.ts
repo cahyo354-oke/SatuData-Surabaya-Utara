@@ -216,21 +216,40 @@ export const supabaseRepository = {
   async saveMasterDapukan(catalog: DapukanCatalog): Promise<void> {
     try {
       const rows: any[] = [];
+      const defaultInternal = DEFAULT_DAPUKAN_INTERNAL;
+      const defaultEksternal = DEFAULT_DAPUKAN_EKSTERNAL;
+
       catalog.internal.forEach((nama, idx) => {
+        const trimmed = (nama || '').trim();
+        if (!trimmed) return;
+        const id =
+          idx < defaultInternal.length
+            ? `00000000-0000-4000-a000-${String(idx + 1).padStart(12, '0')}`
+            : crypto.randomUUID();
         rows.push({
-          id: `00000000-0000-4000-a000-${String(idx + 1).padStart(12, '0')}`,
+          id,
           jenis: 'internal',
-          nama,
+          nama: trimmed,
         });
       });
+
       catalog.eksternal.forEach((nama, idx) => {
+        const trimmed = (nama || '').trim();
+        if (!trimmed) return;
+        const id =
+          idx < defaultEksternal.length
+            ? `00000000-0001-4000-a000-${String(idx + 1).padStart(12, '0')}`
+            : crypto.randomUUID();
         rows.push({
-          id: `00000000-0001-4000-a000-${String(idx + 1).padStart(12, '0')}`,
+          id,
           jenis: 'eksternal',
-          nama,
+          nama: trimmed,
         });
       });
-      await supabase.from('master_dapukan').upsert(rows, { onConflict: 'id' });
+
+      if (rows.length > 0) {
+        await supabase.from('master_dapukan').upsert(rows, { onConflict: 'id' });
+      }
     } catch (err) {
       console.error('Error saving master_dapukan to Supabase:', err);
     }
