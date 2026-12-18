@@ -22,6 +22,8 @@ export interface JamaahSaveInput {
   nama_lengkap: string;
   jenis_kelamin: Gender;
   no_kk: string;
+  alamat?: string;
+  no_wa?: string;
   tanggal_lahir: string;
   status_pernikahan: MaritalStatus;
   status_jenjang: JenjangStatus;
@@ -60,6 +62,8 @@ export const JamaahModal: React.FC<JamaahModalProps> = ({
   const [namaLengkap, setNamaLengkap] = useState('');
   const [jenisKelamin, setJenisKelamin] = useState<Gender>('Laki-laki');
   const [noKK, setNoKK] = useState('');
+  const [noWa, setNoWa] = useState('');
+  const [alamat, setAlamat] = useState('');
   const [tanggalLahir, setTanggalLahir] = useState('');
   const [statusPernikahan, setStatusPernikahan] =
     useState<MaritalStatus>('Belum Menikah');
@@ -94,6 +98,8 @@ export const JamaahModal: React.FC<JamaahModalProps> = ({
       setNamaLengkap(editingRecord.nama_lengkap);
       setJenisKelamin(editingRecord.jenis_kelamin || 'Laki-laki');
       setNoKK(editingRecord.no_kk);
+      setNoWa(editingRecord.no_wa || '');
+      setAlamat(editingRecord.alamat || '');
       setTanggalLahir(editingRecord.tanggal_lahir);
       setStatusPernikahan(editingRecord.status_pernikahan);
       setIsManualJenjang(editingRecord.is_manual_jenjang);
@@ -106,6 +112,8 @@ export const JamaahModal: React.FC<JamaahModalProps> = ({
       setNamaLengkap('');
       setJenisKelamin('Laki-laki');
       setNoKK('');
+      setNoWa('');
+      setAlamat('');
       setTanggalLahir('2005-01-01');
       setStatusPernikahan('Belum Menikah');
       setIsManualJenjang(false);
@@ -178,6 +186,8 @@ export const JamaahModal: React.FC<JamaahModalProps> = ({
         nama_lengkap: namaLengkap.trim(),
         jenis_kelamin: jenisKelamin,
         no_kk: noKK.trim(),
+        alamat: alamat.trim(),
+        no_wa: noWa.trim(),
         tanggal_lahir: tanggalLahir,
         status_pernikahan: statusPernikahan,
         status_jenjang: statusJenjang,
@@ -386,6 +396,43 @@ export const JamaahModal: React.FC<JamaahModalProps> = ({
                 <option value="Belum Menikah">Belum Menikah</option>
                 <option value="Sudah Menikah">Sudah Menikah</option>
               </select>
+            </div>
+          </div>
+
+          {/* Kontak WhatsApp & Alamat */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label
+                htmlFor="input-nowa"
+                className="block text-xs font-semibold text-[#11221B] mb-1.5"
+              >
+                Nomor WhatsApp
+              </label>
+              <input
+                id="input-nowa"
+                type="tel"
+                value={noWa}
+                onChange={(e) => setNoWa(e.target.value)}
+                placeholder="Contoh: 081234567890"
+                className="w-full px-3 py-2 rounded-lg border border-[#CBD8D1] text-sm font-mono focus:outline-none focus:border-[#14533D]"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="input-alamat"
+                className="block text-xs font-semibold text-[#11221B] mb-1.5"
+              >
+                Alamat Lengkap
+              </label>
+              <input
+                id="input-alamat"
+                type="text"
+                value={alamat}
+                onChange={(e) => setAlamat(e.target.value)}
+                placeholder="Contoh: Jl. Kenjeran No. 12, Surabaya"
+                className="w-full px-3 py-2 rounded-lg border border-[#CBD8D1] text-sm focus:outline-none focus:border-[#14533D]"
+              />
             </div>
           </div>
 

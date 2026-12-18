@@ -24,6 +24,7 @@ import {
 import {
   calculateAge,
   formatTanggalIndonesia,
+  formatWhatsappUrl,
   getEffectiveJenjang,
 } from '../utils/jamaahLogic';
 
@@ -187,7 +188,9 @@ export const MasterJamaahView: React.FC<MasterJamaahViewProps> = ({
       return (
         item.nama_lengkap.toLowerCase().includes(q) ||
         item.nij.toLowerCase().includes(q) ||
-        (item.no_kk && item.no_kk.toLowerCase().includes(q))
+        (item.no_kk && item.no_kk.toLowerCase().includes(q)) ||
+        (item.no_wa && item.no_wa.toLowerCase().includes(q)) ||
+        (item.alamat && item.alamat.toLowerCase().includes(q))
       );
     });
   }, [
@@ -315,7 +318,7 @@ export const MasterJamaahView: React.FC<MasterJamaahViewProps> = ({
               htmlFor="filter-search"
               className="block text-[11px] font-semibold text-[#52665E] mb-1"
             >
-              Cari Nama / NIJ / KK
+              Cari Nama / NIJ / KK / WA / Alamat
             </label>
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#6B7E76] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -324,7 +327,7 @@ export const MasterJamaahView: React.FC<MasterJamaahViewProps> = ({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Ketik nama, NIJ, atau No. KK..."
+                placeholder="Ketik nama, NIJ, No. KK, WA, atau alamat..."
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#CBD8D1] text-xs focus:outline-none focus:border-[#14533D]"
               />
             </div>
@@ -558,6 +561,7 @@ export const MasterJamaahView: React.FC<MasterJamaahViewProps> = ({
                 <th className="py-3 px-3.5 w-10">No</th>
                 <th className="py-3 px-3">NIJ</th>
                 <th className="py-3 px-3">Nama Lengkap &amp; No. KK</th>
+                <th className="py-3 px-3">No. WA &amp; Alamat</th>
                 {activeRole !== 'kelompok' && (
                   <th className="py-3 px-3">
                     {activeRole === 'daerah' ? 'Desa / Kelompok' : 'Kelompok'}
@@ -576,7 +580,7 @@ export const MasterJamaahView: React.FC<MasterJamaahViewProps> = ({
               {filteredList.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={activeRole !== 'kelompok' ? 11 : 10}
+                    colSpan={activeRole !== 'kelompok' ? 12 : 11}
                     className="py-12 px-4 text-center text-[#52665E]"
                   >
                     <div className="max-w-sm mx-auto space-y-2">
@@ -626,6 +630,34 @@ export const MasterJamaahView: React.FC<MasterJamaahViewProps> = ({
                         </div>
                         <div className="text-xs font-mono text-[#6B7E76] tabular-nums mt-0.5">
                           KK: {item.no_kk || '-'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 max-w-[200px]">
+                        {(() => {
+                          const waUrl = formatWhatsappUrl(item.no_wa);
+                          if (item.no_wa && waUrl) {
+                            return (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-block font-mono text-xs font-medium text-[#14533D] hover:underline tabular-nums"
+                              >
+                                {item.no_wa}
+                              </a>
+                            );
+                          }
+                          return (
+                            <div className="font-mono text-xs text-[#52665E] tabular-nums">
+                              {item.no_wa || '—'}
+                            </div>
+                          );
+                        })()}
+                        <div
+                          className="text-xs text-[#52665E] truncate mt-0.5"
+                          title={item.alamat || ''}
+                        >
+                          {item.alamat || '—'}
                         </div>
                       </td>
                       {activeRole !== 'kelompok' && (
@@ -792,6 +824,35 @@ export const MasterJamaahView: React.FC<MasterJamaahViewProps> = ({
                   <div className="font-mono tabular-nums">
                     No. KK: {item.no_kk || '-'} · Lahir:{' '}
                     {formatTanggalIndonesia(item.tanggal_lahir)}
+                  </div>
+                  <div>
+                    No. WA:{' '}
+                    {(() => {
+                      const waUrl = formatWhatsappUrl(item.no_wa);
+                      if (item.no_wa && waUrl) {
+                        return (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-mono font-medium text-[#14533D] hover:underline tabular-nums"
+                          >
+                            {item.no_wa}
+                          </a>
+                        );
+                      }
+                      return (
+                        <span className="font-mono text-[#11221B]">
+                          {item.no_wa || '—'}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  <div>
+                    Alamat:{' '}
+                    <span className="text-[#11221B]">
+                      {item.alamat || '—'}
+                    </span>
                   </div>
                   <div>
                     Internal:{' '}

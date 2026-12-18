@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, TrendingUp, Users } from 'lucide-react';
+import {
+  BarChart3,
+  FileBarChart2,
+  FileDown,
+  Printer,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
 import { AttendanceAnalytics, RoleLevel } from '../types/jamaah';
 import { formatTanggalIndonesia } from '../utils/jamaahLogic';
 
@@ -9,6 +16,9 @@ interface AttendanceAnalyticsSectionProps {
   title?: string;
   subtitle?: string;
   onActionPengajian?: () => void;
+  onPrintReport?: () => void;
+  onExportPdf?: () => void;
+  onOpenLaporan?: () => void;
 }
 
 function getStatusLabel(pct: number, totalSlots: number): {
@@ -52,6 +62,9 @@ export const AttendanceAnalyticsSection: React.FC<
   title = 'Analisis Kehadiran Pengajian',
   subtitle = 'Grafik tren sesi, capaian per jenjang, tingkat sambung, partisipasi gender, dan sebaran keaktifan',
   onActionPengajian,
+  onPrintReport,
+  onExportPdf,
+  onOpenLaporan,
 }) => {
   const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(
     null
@@ -139,7 +152,41 @@ export const AttendanceAnalyticsSection: React.FC<
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs font-mono tabular-nums shrink-0">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums shrink-0">
+          {(onPrintReport || onExportPdf || onOpenLaporan) && (
+            <div className="flex flex-wrap items-center gap-2 font-sans no-print">
+              {onOpenLaporan && (
+                <button
+                  type="button"
+                  onClick={onOpenLaporan}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE5E0] bg-white hover:bg-[#F6F8F7] text-xs font-medium text-[#11221B] cursor-pointer whitespace-nowrap"
+                >
+                  <FileBarChart2 className="w-3.5 h-3.5 text-[#14533D]" />
+                  <span>Laporan Lengkap</span>
+                </button>
+              )}
+              {onPrintReport && (
+                <button
+                  type="button"
+                  onClick={onPrintReport}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE5E0] bg-white hover:bg-[#F6F8F7] text-xs font-medium text-[#11221B] cursor-pointer whitespace-nowrap"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#14533D]" />
+                  <span>Cetak Analisis</span>
+                </button>
+              )}
+              {onExportPdf && (
+                <button
+                  type="button"
+                  onClick={onExportPdf}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#14533D] hover:bg-[#0F3D2E] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>Simpan PDF</span>
+                </button>
+              )}
+            </div>
+          )}
           <div className="text-right">
             <div className="text-[#52665E] font-sans">Rata-rata Hadir</div>
             <div className={`text-base font-bold ${statusMeta.textClass}`}>
@@ -180,6 +227,10 @@ export const AttendanceAnalyticsSection: React.FC<
                 <span className="text-xs font-mono text-[#52665E] tabular-nums">
                   {analytics.totalSessions} sesi
                 </span>
+              </div>
+              <div className="mt-1 text-[11px] font-mono text-[#52665E] tabular-nums">
+                Sakit: {analytics.totalSakitSlots} · Ijin:{' '}
+                {analytics.totalIjinSlots} · Alfa: {analytics.totalAlfaSlots}
               </div>
             </div>
 

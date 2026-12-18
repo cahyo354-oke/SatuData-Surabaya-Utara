@@ -39,7 +39,12 @@ interface DashboardViewProps {
 const JENJANG_AGE_GUIDE: Record<JenjangStatus, string> = {
   Batita: 'Usia < 3 tahun',
   PAUD: 'Usia 3 – 5 tahun',
-  'Cabe Rawit': 'Usia > 5 – 12 tahun',
+  'Caberawit Kelas 1': 'Usia 6 – 7 tahun',
+  'Caberawit Kelas 2': 'Usia 8 tahun',
+  'Caberawit Kelas 3': 'Usia 9 tahun',
+  'Caberawit Kelas 4': 'Usia 10 tahun',
+  'Caberawit Kelas 5': 'Usia 11 tahun',
+  'Caberawit Kelas 6': 'Usia 12 tahun',
   'Pra Remaja': 'Usia > 12 – 15 tahun',
   Remaja: 'Usia 16 – 22 tahun · Belum menikah',
   'Pra Nikah': 'Usia > 22 tahun · Belum menikah',
@@ -49,8 +54,13 @@ const JENJANG_AGE_GUIDE: Record<JenjangStatus, string> = {
 const JENJANG_BAR_COLORS: Record<JenjangStatus, string> = {
   Batita: 'bg-[#74A892]',
   PAUD: 'bg-[#529478]',
-  'Cabe Rawit': 'bg-[#367E60]',
-  'Pra Remaja': 'bg-[#21694B]',
+  'Caberawit Kelas 1': 'bg-[#468E6F]',
+  'Caberawit Kelas 2': 'bg-[#3D8666]',
+  'Caberawit Kelas 3': 'bg-[#367E60]',
+  'Caberawit Kelas 4': 'bg-[#2E7658]',
+  'Caberawit Kelas 5': 'bg-[#276F51]',
+  'Caberawit Kelas 6': 'bg-[#226A4C]',
+  'Pra Remaja': 'bg-[#1D6346]',
   Remaja: 'bg-[#14533D]',
   'Pra Nikah': 'bg-[#D97706]',
   Dewasa: 'bg-[#0F3D2E]',
@@ -107,6 +117,61 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activeDesaKelompokCount = kelompokList.filter(
     (k) => k.desa_id === activeDesaId
   ).length;
+
+  const sambungBreakdown =
+    activeRole === 'daerah'
+      ? analytics.byTingkatSambung
+      : activeRole === 'desa'
+      ? analytics.byTingkatSambung.filter(
+          (item) => item.tingkat === 'Desa' || item.tingkat === 'Kelompok'
+        )
+      : [];
+
+  const getRowSambungSummary = (rowId: string) => {
+    if (activeRole === 'desa') {
+      const klpSessions = sessions.filter(
+        (s) => s.tingkat_sambung === 'Kelompok' && s.kelompok_id === rowId
+      );
+      const klpTarget = klpSessions.reduce(
+        (sum, s) => sum + s.target_jamaah_ids.length,
+        0
+      );
+      const klpHadir = klpSessions.reduce(
+        (sum, s) => sum + s.present_jamaah_ids.length,
+        0
+      );
+      const klpPct =
+        klpTarget > 0 ? Math.round((klpHadir / klpTarget) * 100) : 0;
+      const desaSessionCount = sessions.filter(
+        (s) => s.tingkat_sambung === 'Desa' && s.desa_id === activeDesaId
+      ).length;
+      return {
+        primary: `${klpSessions.length} Klp${klpTarget > 0 ? ` (${klpPct}%)` : ''}`,
+        secondary: `${desaSessionCount} Sambung Desa`,
+      };
+    }
+
+    const desaSessions = sessions.filter(
+      (s) => s.tingkat_sambung === 'Desa' && s.desa_id === rowId
+    );
+    const klpSessions = sessions.filter(
+      (s) => s.tingkat_sambung === 'Kelompok' && s.desa_id === rowId
+    );
+    const allDesaTarget = [...desaSessions, ...klpSessions].reduce(
+      (sum, s) => sum + s.target_jamaah_ids.length,
+      0
+    );
+    const allDesaHadir = [...desaSessions, ...klpSessions].reduce(
+      (sum, s) => sum + s.present_jamaah_ids.length,
+      0
+    );
+    const pct =
+      allDesaTarget > 0 ? Math.round((allDesaHadir / allDesaTarget) * 100) : 0;
+    return {
+      primary: `${desaSessions.length} Desa · ${klpSessions.length} Klp`,
+      secondary: allDesaTarget > 0 ? `${pct}% hadir` : 'Belum ada sesi',
+    };
+  };
 
   return (
     <div className="space-y-8">
@@ -394,15 +459,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         Batita–Pra Remaja
                       </th>
                       <th className="py-2.5 px-3 text-right">Remaja–Dewasa</th>
+                      <th className="py-2.5 px-3">Tingkat Sambung</th>
                       <th className="py-2.5 px-3">Statistik Dapukan</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EEF3F0]">
                     {comparisonRows.map((row) => {
+                      const sambungInfo = getRowSambungSummary(row.id);
                       const penerus =
                         (row.stats.by_jenjang.Batita ?? 0) +
                         (row.stats.by_jenjang.PAUD ?? 0) +
-                        (row.stats.by_jenjang['Cabe Rawit'] ?? 0) +
+                        (row.stats.by_jenjang['Caberawit Kelas 1'] ?? 0) +
+                        (row.stats.by_jenjang['Caberawit Kelas 2'] ?? 0) +
+                        (row.stats.by_jenjang['Caberawit Kelas 3'] ?? 0) +
+                        (row.stats.by_jenjang['Caberawit Kelas 4'] ?? 0) +
+                        (row.stats.by_jenjang['Caberawit Kelas 5'] ?? 0) +
+                        (row.stats.by_jenjang['Caberawit Kelas 6'] ?? 0) +
                         (row.stats.by_jenjang['Pra Remaja'] ?? 0);
                       const mudaDewasa =
                         (row.stats.by_jenjang.Remaja ?? 0) +
@@ -450,6 +522,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </td>
                           <td className="py-3 px-3 text-right font-mono text-xs tabular-nums">
                             {mudaDewasa}
+                          </td>
+                          <td className="py-3 px-3 text-xs">
+                            <div className="font-mono font-semibold text-[#0F3D2E] tabular-nums">
+                              {sambungInfo.primary}
+                            </div>
+                            <div className="text-[11px] text-[#6B7E76]">
+                              {sambungInfo.secondary}
+                            </div>
                           </td>
                           <td className="py-3 px-3 text-xs text-[#3E524A]">
                             <div className="font-mono text-[11px] text-[#14533D]">
@@ -566,6 +646,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </button>
             </div>
 
+            {sambungBreakdown.length > 0 && (
+              <div
+                className={`grid gap-2 mt-3 ${
+                  sambungBreakdown.length === 3 ? 'grid-cols-3' : 'grid-cols-2'
+                }`}
+              >
+                {sambungBreakdown.map((item) => (
+                  <div
+                    key={item.tingkat}
+                    className="p-2.5 rounded-lg bg-[#F6F8F7] border border-[#EBF0ED]"
+                  >
+                    <div className="text-[11px] font-medium text-[#52665E]">
+                      Sambung {item.tingkat}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs font-bold text-[#0F3D2E] tabular-nums">
+                      {item.sessionCount} sesi
+                      {item.total > 0 ? ` · ${item.persentase}%` : ''}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {recentSessions.length === 0 ? (
               <p className="text-sm text-[#52665E] py-4">
                 Belum ada catatan presensi pengajian.
@@ -618,7 +721,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="mt-1.5 font-mono text-xl font-semibold text-[#0F3D2E] tabular-nums">
                   {(stats.by_jenjang.Batita ?? 0) +
                     (stats.by_jenjang.PAUD ?? 0) +
-                    (stats.by_jenjang['Cabe Rawit'] ?? 0) +
+                    (stats.by_jenjang['Caberawit Kelas 1'] ?? 0) +
+                    (stats.by_jenjang['Caberawit Kelas 2'] ?? 0) +
+                    (stats.by_jenjang['Caberawit Kelas 3'] ?? 0) +
+                    (stats.by_jenjang['Caberawit Kelas 4'] ?? 0) +
+                    (stats.by_jenjang['Caberawit Kelas 5'] ?? 0) +
+                    (stats.by_jenjang['Caberawit Kelas 6'] ?? 0) +
                     (stats.by_jenjang['Pra Remaja'] ?? 0)}{' '}
                   <span className="text-xs font-normal text-[#52665E]">
                     jiwa
@@ -656,6 +764,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             : 'Analisis Kehadiran Pengajian Daerah'
         }
         onActionPengajian={() => onNavigate('pengajian')}
+        onPrintReport={() => window.print()}
+        onOpenLaporan={() => onNavigate('laporan')}
       />
     </div>
   );

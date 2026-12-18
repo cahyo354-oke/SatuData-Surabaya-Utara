@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildSessionsFromPresensiRows,
   calculateAge,
   computeAttendanceAnalytics,
   computeAttendanceReport,
@@ -10,10 +11,13 @@ import {
   computeKelompokComparisons,
   determineJenjang,
   filterPengajianParticipants,
+  formatWhatsappUrl,
   generateAllJamaahCsv,
+  generateAttendanceCsv,
   generateJamaahTemplateCsv,
   normalizeDateString,
   normalizeGenderInput,
+  normalizeJenjangStatus,
   parseJamaahCsv,
 } from './jamaahLogic';
 import {
@@ -21,6 +25,7 @@ import {
   DesaEntity,
   JamaahRecord,
   KelompokEntity,
+  RawPresensiRow,
 } from '../types/jamaah';
 import {
   authenticateRole,
@@ -41,13 +46,18 @@ test('calculateAge computes whole years accurately around birthday', () => {
   assert.equal(calculateAge('2027-01-01', REF_DATE), 0);
 });
 
-test('determineJenjang maps all 7 categories and marital status overrides', () => {
+test('determineJenjang maps all 12 categories including Caberawit Kelas 1-6 and marital status overrides', () => {
   assert.equal(determineJenjang(0, 'Belum Menikah'), 'Batita');
   assert.equal(determineJenjang(2, 'Belum Menikah'), 'Batita');
   assert.equal(determineJenjang(3, 'Belum Menikah'), 'PAUD');
   assert.equal(determineJenjang(5, 'Belum Menikah'), 'PAUD');
-  assert.equal(determineJenjang(6, 'Belum Menikah'), 'Cabe Rawit');
-  assert.equal(determineJenjang(12, 'Belum Menikah'), 'Cabe Rawit');
+  assert.equal(determineJenjang(6, 'Belum Menikah'), 'Caberawit Kelas 1');
+  assert.equal(determineJenjang(7, 'Belum Menikah'), 'Caberawit Kelas 1');
+  assert.equal(determineJenjang(8, 'Belum Menikah'), 'Caberawit Kelas 2');
+  assert.equal(determineJenjang(9, 'Belum Menikah'), 'Caberawit Kelas 3');
+  assert.equal(determineJenjang(10, 'Belum Menikah'), 'Caberawit Kelas 4');
+  assert.equal(determineJenjang(11, 'Belum Menikah'), 'Caberawit Kelas 5');
+  assert.equal(determineJenjang(12, 'Belum Menikah'), 'Caberawit Kelas 6');
   assert.equal(determineJenjang(13, 'Belum Menikah'), 'Pra Remaja');
   assert.equal(determineJenjang(15, 'Belum Menikah'), 'Pra Remaja');
   assert.equal(determineJenjang(16, 'Belum Menikah'), 'Remaja');
@@ -58,6 +68,16 @@ test('determineJenjang maps all 7 categories and marital status overrides', () =
   // Sudah Menikah -> Dewasa regardless of age
   assert.equal(determineJenjang(19, 'Sudah Menikah'), 'Dewasa');
   assert.equal(determineJenjang(40, 'Sudah Menikah'), 'Dewasa');
+
+  // Legacy 'Cabe Rawit' normalizes cleanly by birth date
+  assert.equal(
+    normalizeJenjangStatus('Cabe Rawit', '2016-05-01', 'Belum Menikah', REF_DATE),
+    'Caberawit Kelas 4'
+  );
+  assert.equal(
+    normalizeJenjangStatus('Cabe Rawit'),
+    'Caberawit Kelas 1'
+  );
 });
 
 test('computeDashboardStats counts unique KK, total jiwa, gender breakdown and jenjang breakdown', () => {
@@ -620,4 +640,353 @@ test('SEED_DAERAH and SEED_SESSIONS use Daerah Surabaya Utara naming', () => {
   const serialized = JSON.stringify({ SEED_DAERAH, SEED_SESSIONS });
   assert.equal(serialized.includes('Daerah Surabaya Timur'), false);
 });
+
+test('computeAttendanceReport, generateAttendanceCsv, and analytics count Sakit, Ijin, Alfa cleanly', () => {
+  const jamaah: JamaahRecord[] = [
+    {
+      id: 'c1',
+      nij: 'CBR-01',
+      nama_lengkap: 'Bilal',
+      jenis_kelamin: 'Laki-laki',
+      no_kk: 'KK1',
+      tanggal_lahir: '2016-05-01',
+      status_pernikahan: 'Belum Menikah',
+      status_jenjang: 'Caberawit Kelas 4',
+      is_manual_jenjang: false,
+      dapukan_internal: [],
+      dapukan_eksternal: [],
+      daerah_id: 'daerah-01',
+      desa_id: 'desa-01',
+      kelompok_id: 'klp-01',
+      kelompok_kode: 'K1',
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+
+  const sessions: AttendanceSession[] = [
+    {
+      id: 'sess-1',
+      tanggal: '2026-12-01',
+      kategori: 'Caberawit Kelas 4',
+      tingkat_sambung: 'Kelompok',
+      target_jamaah_ids: ['c1'],
+      present_jamaah_ids: ['c1'],
+      status_by_jamaah: { c1: 'Hadir' },
+      daerah_id: 'daerah-01',
+      desa_id: 'desa-01',
+      kelompok_id: 'klp-01',
+      kelompok_kode: 'K1',
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'sess-2',
+      tanggal: '2026-12-08',
+      kategori: 'Caberawit Kelas 4',
+      tingkat_sambung: 'Kelompok',
+      target_jamaah_ids: ['c1'],
+      present_jamaah_ids: [],
+      status_by_jamaah: { c1: 'Sakit' },
+      daerah_id: 'daerah-01',
+      desa_id: 'desa-01',
+      kelompok_id: 'klp-01',
+      kelompok_kode: 'K1',
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'sess-3',
+      tanggal: '2026-12-15',
+      kategori: 'Caberawit Kelas 4',
+      tingkat_sambung: 'Kelompok',
+      target_jamaah_ids: ['c1'],
+      present_jamaah_ids: [],
+      status_by_jamaah: { c1: 'Ijin' },
+      daerah_id: 'daerah-01',
+      desa_id: 'desa-01',
+      kelompok_id: 'klp-01',
+      kelompok_kode: 'K1',
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'sess-4',
+      tanggal: '2026-12-22',
+      kategori: 'Caberawit Kelas 4',
+      tingkat_sambung: 'Kelompok',
+      target_jamaah_ids: ['c1'],
+      present_jamaah_ids: [],
+      daerah_id: 'daerah-01',
+      desa_id: 'desa-01',
+      kelompok_id: 'klp-01',
+      kelompok_kode: 'K1',
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+
+  const rows = computeAttendanceReport(
+    jamaah,
+    sessions,
+    {
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      jenjang: 'Semua',
+      tingkatSambung: 'Semua',
+    },
+    REF_DATE
+  );
+
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status_jenjang, 'Caberawit Kelas 4');
+  assert.equal(rows[0].total_pertemuan, 4);
+  assert.equal(rows[0].jumlah_hadir, 1);
+  assert.equal(rows[0].jumlah_sakit, 1);
+  assert.equal(rows[0].jumlah_ijin, 1);
+  assert.equal(rows[0].jumlah_alfa, 1);
+  assert.equal(rows[0].tidak_hadir, 3);
+  assert.equal(rows[0].persentase, 25);
+
+  const csv = generateAttendanceCsv(rows);
+  assert.ok(csv.includes('Jumlah Hadir,Sakit,Ijin,Alfa,Persentase Kehadiran (%)'));
+  assert.equal(csv.includes('Tidak Hadir'), false);
+
+  const analytics = computeAttendanceAnalytics(jamaah, sessions, {
+    activeRole: 'kelompok',
+    desaList: [],
+    kelompokList: [],
+    referenceDate: REF_DATE,
+  });
+  assert.equal(analytics.totalHadirSlots, 1);
+  assert.equal(analytics.totalSakitSlots, 1);
+  assert.equal(analytics.totalIjinSlots, 1);
+  assert.equal(analytics.totalAlfaSlots, 1);
+});
+
+test('parseJamaahCsv, generateJamaahTemplateCsv, generateAllJamaahCsv, and formatWhatsappUrl support alamat & no_wa', () => {
+  const template = generateJamaahTemplateCsv();
+  assert.ok(template.includes('No. WhatsApp'));
+  assert.ok(template.includes('Alamat'));
+
+  const csv = `NIJ,Nama Lengkap,Jenis Kelamin,No. KK,No. WhatsApp,Alamat,Tanggal Lahir,Status Pernikahan
+KLP-201,Budi Santoso,Laki-laki,357801999,081234567890,"Jl. Bronggalan Sawah No. 10, Surabaya",1990-02-14,Sudah Menikah`;
+
+  const parsed = parseJamaahCsv(csv);
+  assert.equal(parsed.errors.length, 0);
+  assert.equal(parsed.validRecords.length, 1);
+  assert.equal(parsed.validRecords[0].no_wa, '081234567890');
+  assert.equal(parsed.validRecords[0].alamat, 'Jl. Bronggalan Sawah No. 10, Surabaya');
+  assert.equal(formatWhatsappUrl('0812-3456-7890'), 'https://wa.me/6281234567890');
+
+  const exported = generateAllJamaahCsv([
+    {
+      id: 'j-wa-1',
+      nij: 'KLP-201',
+      nama_lengkap: 'Budi Santoso',
+      jenis_kelamin: 'Laki-laki',
+      no_kk: '357801999',
+      no_wa: '081234567890',
+      alamat: 'Jl. Bronggalan Sawah No. 10',
+      tanggal_lahir: '1990-02-14',
+      status_pernikahan: 'Sudah Menikah',
+      status_jenjang: 'Dewasa',
+      is_manual_jenjang: false,
+      dapukan_internal: [],
+      dapukan_eksternal: [],
+      daerah_id: 'd1',
+      desa_id: 'ds1',
+      kelompok_id: 'k1',
+      kelompok_kode: 'K1',
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  assert.ok(exported.includes('No. WhatsApp,Alamat'));
+  assert.ok(exported.includes('081234567890'));
+  assert.ok(exported.includes('Jl. Bronggalan Sawah No. 10'));
+});
+
+test('buildSessionsFromPresensiRows resolves desa_id & kelompok_id without same-day collision across Kelompok', () => {
+  const desaList: DesaEntity[] = [
+    {
+      id: 'desa-a',
+      daerah_id: 'daerah-1',
+      kode: 'DS-01',
+      nama: 'Bronggalan',
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'desa-b',
+      daerah_id: 'daerah-1',
+      kode: 'DS-02',
+      nama: 'Karang Empat',
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+  const kelompokList: KelompokEntity[] = [
+    {
+      id: 'klp-a1',
+      daerah_id: 'daerah-1',
+      desa_id: 'desa-a',
+      kode: 'KLP-01',
+      nama: 'Bronggalan Utara',
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'klp-b1',
+      daerah_id: 'daerah-1',
+      desa_id: 'desa-b',
+      kode: 'KLP-02',
+      nama: 'Karang Empat Barat',
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+  const jamaahList: JamaahRecord[] = [
+    {
+      id: 'j-a1',
+      nij: 'A-01',
+      nama_lengkap: 'Ali',
+      jenis_kelamin: 'Laki-laki',
+      no_kk: '1',
+      tanggal_lahir: '2004-01-01',
+      status_pernikahan: 'Belum Menikah',
+      status_jenjang: 'Remaja',
+      is_manual_jenjang: false,
+      dapukan_internal: [],
+      dapukan_eksternal: [],
+      daerah_id: 'daerah-1',
+      desa_id: 'desa-a',
+      kelompok_id: 'klp-a1',
+      kelompok_kode: 'KLP-01',
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'j-b1',
+      nij: 'B-01',
+      nama_lengkap: 'Umar',
+      jenis_kelamin: 'Laki-laki',
+      no_kk: '2',
+      tanggal_lahir: '2004-01-01',
+      status_pernikahan: 'Belum Menikah',
+      status_jenjang: 'Remaja',
+      is_manual_jenjang: false,
+      dapukan_internal: [],
+      dapukan_eksternal: [],
+      daerah_id: 'daerah-1',
+      desa_id: 'desa-b',
+      kelompok_id: 'klp-b1',
+      kelompok_kode: 'KLP-02',
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+
+  // Same date and same jenjang 'Remaja', held separately by Kelompok A1 and Kelompok B1, plus a Desa A session
+  const rawRows: RawPresensiRow[] = [
+    {
+      id: 'r1',
+      tanggal: '2026-12-10',
+      jenjang: 'Remaja',
+      tingkat_sambung: 'Kelompok',
+      jamaah_id: 'j-a1',
+      hadir: true,
+      created_at: '2026-12-10T10:00:00Z',
+    },
+    {
+      id: 'r2',
+      tanggal: '2026-12-10',
+      jenjang: 'Remaja',
+      tingkat_sambung: 'Kelompok',
+      jamaah_id: 'j-b1',
+      hadir: false,
+      created_at: '2026-12-10T10:00:00Z',
+    },
+    {
+      id: 'r3',
+      tanggal: '2026-12-12',
+      jenjang: 'Remaja',
+      tingkat_sambung: 'Desa',
+      jamaah_id: 'j-a1',
+      hadir: true,
+      created_at: '2026-12-12T10:00:00Z',
+    },
+  ];
+
+  const rebuilt = buildSessionsFromPresensiRows(rawRows, {
+    jamaahList,
+    kelompokList,
+    desaList,
+    defaultDaerahId: 'daerah-1',
+  });
+
+  // 3 distinct sessions: Kelompok A1, Kelompok B1, and Desa A
+  assert.equal(rebuilt.length, 3);
+  const klpASess = rebuilt.find((s) => s.kelompok_id === 'klp-a1');
+  const klpBSess = rebuilt.find((s) => s.kelompok_id === 'klp-b1');
+  const desaASess = rebuilt.find(
+    (s) => s.tingkat_sambung === 'Desa' && s.desa_id === 'desa-a'
+  );
+
+  assert.ok(klpASess);
+  assert.equal(klpASess.desa_id, 'desa-a');
+  assert.deepEqual(klpASess.present_jamaah_ids, ['j-a1']);
+
+  assert.ok(klpBSess);
+  assert.equal(klpBSess.desa_id, 'desa-b');
+  assert.deepEqual(klpBSess.present_jamaah_ids, []);
+
+  assert.ok(desaASess);
+  assert.equal(desaASess.kelompok_id, undefined);
+  assert.equal(desaASess.desa_id, 'desa-a');
+
+  const daerahAnalytics = computeAttendanceAnalytics(jamaahList, rebuilt, {
+    activeRole: 'daerah',
+    desaList,
+    kelompokList,
+    referenceDate: REF_DATE,
+  });
+  const klpTierDaerah = daerahAnalytics.byTingkatSambung.find(
+    (t) => t.tingkat === 'Kelompok'
+  );
+  const desaTierDaerah = daerahAnalytics.byTingkatSambung.find(
+    (t) => t.tingkat === 'Desa'
+  );
+  assert.equal(klpTierDaerah?.sessionCount, 2);
+  assert.equal(desaTierDaerah?.sessionCount, 1);
+
+  const desaAScopedSessions = rebuilt.filter(
+    (s) =>
+      s.desa_id === 'desa-a' &&
+      (s.tingkat_sambung === 'Desa' || s.tingkat_sambung === 'Kelompok')
+  );
+  const desaAAnalytics = computeAttendanceAnalytics(
+    jamaahList.filter((j) => j.desa_id === 'desa-a'),
+    desaAScopedSessions,
+    {
+      activeRole: 'desa',
+      desaList,
+      kelompokList,
+      activeDesaId: 'desa-a',
+      referenceDate: REF_DATE,
+    }
+  );
+  assert.equal(
+    desaAAnalytics.byTingkatSambung.find((t) => t.tingkat === 'Kelompok')
+      ?.sessionCount,
+    1
+  );
+  assert.equal(
+    desaAAnalytics.byTingkatSambung.find((t) => t.tingkat === 'Desa')
+      ?.sessionCount,
+    1
+  );
+});
+
+
 

@@ -154,7 +154,7 @@ export const CsvUploadModal: React.FC<CsvUploadModalProps> = ({
               </h3>
               <p className="text-xs text-[#52665E] mt-0.5">
                 Unduh template resmi berisikan contoh kolom: NIJ, Nama Lengkap,
-                Jenis Kelamin, No. KK, Tanggal Lahir, dsb.
+                Jenis Kelamin, No. KK, No. WhatsApp, Alamat, Tanggal Lahir, dsb.
               </p>
             </div>
             <button
@@ -341,6 +341,7 @@ export const CsvUploadModal: React.FC<CsvUploadModalProps> = ({
                         <tr>
                           <th className="py-2 px-3">NIJ</th>
                           <th className="py-2 px-3">Nama Lengkap</th>
+                          <th className="py-2 px-3">No. WA / Alamat</th>
                           <th className="py-2 px-3">Jenis Kelamin</th>
                           <th className="py-2 px-3">Tgl Lahir &amp; Usia</th>
                           <th className="py-2 px-3">Status / Jenjang</th>
@@ -357,6 +358,14 @@ export const CsvUploadModal: React.FC<CsvUploadModalProps> = ({
                               </td>
                               <td className="py-2 px-3 font-medium text-[#11221B]">
                                 {rec.nama_lengkap}
+                              </td>
+                              <td className="py-2 px-3 text-[#52665E] max-w-[160px]">
+                                <div className="font-mono text-[11px]">
+                                  {rec.no_wa || '—'}
+                                </div>
+                                <div className="truncate text-[11px]">
+                                  {rec.alamat || '—'}
+                                </div>
                               </td>
                               <td className="py-2 px-3">
                                 <span

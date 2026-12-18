@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AttendanceSession,
   DaerahEntity,
   DesaEntity,
   JamaahRecord,
@@ -25,6 +26,7 @@ interface KelolaWilayahViewProps {
   desaList: DesaEntity[];
   kelompokList: KelompokEntity[];
   jamaahList: JamaahRecord[];
+  sessions?: AttendanceSession[];
   accountCredentials: RoleAccountCredential[];
   onUpdateAccountCredential: (
     accountId: string,
@@ -47,6 +49,7 @@ export const KelolaWilayahView: React.FC<KelolaWilayahViewProps> = ({
   desaList,
   kelompokList,
   jamaahList,
+  sessions = [],
   accountCredentials,
   onUpdateAccountCredential,
   onSaveDesa,
@@ -95,23 +98,71 @@ export const KelolaWilayahView: React.FC<KelolaWilayahViewProps> = ({
       const subKlp = kelompokList.filter((k) => k.desa_id === desa.id);
       const members = jamaahList.filter((j) => j.desa_id === desa.id);
       const stats = computeDashboardStats(members);
-      return { desa, subCount: subKlp.length, stats };
+      const desaSessionCount = sessions.filter(
+        (s) => s.tingkat_sambung === 'Desa' && s.desa_id === desa.id
+      ).length;
+      const klpSessionCount = sessions.filter(
+        (s) => s.tingkat_sambung === 'Kelompok' && s.desa_id === desa.id
+      ).length;
+      return {
+        desa,
+        subCount: subKlp.length,
+        stats,
+        desaSessionCount,
+        klpSessionCount,
+      };
     });
-  }, [desaList, kelompokList, jamaahList]);
+  }, [desaList, kelompokList, jamaahList, sessions]);
 
   const filteredKelompokRows = useMemo(() => {
     return kelompokList
       .filter((k) => filterDesaId === 'Semua' || k.desa_id === filterDesaId)
       .map((klp) => {
         const members = jamaahList.filter((j) => j.kelompok_id === klp.id);
+        const memberIdSet = new Set(members.map((m) => m.id));
         const stats = computeDashboardStats(members);
+
+        const klpSessions = sessions.filter(
+          (s) => s.tingkat_sambung === 'Kelompok' && s.kelompok_id === klp.id
+        );
+        const klpTarget = klpSessions.reduce(
+          (sum, s) => sum + s.target_jamaah_ids.length,
+          0
+        );
+        const klpHadir = klpSessions.reduce(
+          (sum, s) => sum + s.present_jamaah_ids.length,
+          0
+        );
+        const klpRate =
+          klpTarget > 0 ? Math.round((klpHadir / klpTarget) * 100) : 0;
+
+        const desaSessions = sessions.filter(
+          (s) => s.tingkat_sambung === 'Desa' && s.desa_id === klp.desa_id
+        );
+        let desaHadir = 0;
+        let desaTarget = 0;
+        for (const s of desaSessions) {
+          for (const id of s.target_jamaah_ids) {
+            if (memberIdSet.has(id)) {
+              desaTarget += 1;
+              if (s.present_jamaah_ids.includes(id)) desaHadir += 1;
+            }
+          }
+        }
+        const desaRate =
+          desaTarget > 0 ? Math.round((desaHadir / desaTarget) * 100) : 0;
+
         return {
           klp,
           desaNama: desaMap.get(klp.desa_id)?.nama || '-',
           stats,
+          klpSessionCount: klpSessions.length,
+          klpRate,
+          desaSessionCount: desaSessions.length,
+          desaRate,
         };
       });
-  }, [kelompokList, filterDesaId, jamaahList, desaMap]);
+  }, [kelompokList, filterDesaId, jamaahList, desaMap, sessions]);
 
   // Desa Handlers
   const openAddDesa = () => {
@@ -204,19 +255,18 @@ export const KelolaWilayahView: React.FC<KelolaWilayahViewProps> = ({
   const deleteDesaTarget = desaRows.find(
     (r) => r.desa.id === confirmDeleteDesaId
   );
-  const deleteKlpTarget = filteredKelompokRows
-    .concat(
-      kelompokList
-        .filter((k) => k.id === confirmDeleteKlpId)
-        .map((klp) => ({
-          klp,
-          desaNama: desaMap.get(klp.desa_id)?.nama || '-',
-          stats: computeDashboardStats(
-            jamaahList.filter((j) => j.kelompok_id === klp.id)
-          ),
-        }))
-    )
-    .find((r) => r.klp.id === confirmDeleteKlpId);
+  const deleteKlpTarget = (() => {
+    if (!confirmDeleteKlpId) return undefined;
+    const klp = kelompokList.find((k) => k.id === confirmDeleteKlpId);
+    if (!klp) return undefined;
+    return {
+      klp,
+      desaNama: desaMap.get(klp.desa_id)?.nama || '-',
+      stats: computeDashboardStats(
+        jamaahList.filter((j) => j.kelompok_id === klp.id)
+      ),
+    };
+  })();
 
   const filteredAccounts = useMemo(() => {
     return accountCredentials.filter(
@@ -373,7 +423,14 @@ export const KelolaWilayahView: React.FC<KelolaWilayahViewProps> = ({
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {desaRows.map(({ desa, subCount, stats }) => (
+          {desaRows.map(
+            ({
+              desa,
+              subCount,
+              stats,
+              desaSessionCount,
+              klpSessionCount,
+            }) => (
             <div
               key={desa.id}
               className="bg-white border border-[#DCE5E0] rounded-xl p-5 flex flex-col justify-between space-y-4"
@@ -407,24 +464,32 @@ export const KelolaWilayahView: React.FC<KelolaWilayahViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#EEF3F0] text-xs font-mono tabular-nums">
-                <div>
-                  <div className="text-[#6B7E76] font-sans">Kelompok</div>
-                  <div className="text-sm font-semibold text-[#0F3D2E] mt-0.5">
-                    {subCount}
+              <div className="space-y-2.5 pt-3 border-t border-[#EEF3F0]">
+                <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
+                  <div>
+                    <div className="text-[#6B7E76] font-sans">Kelompok</div>
+                    <div className="text-sm font-semibold text-[#0F3D2E] mt-0.5">
+                      {subCount}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[#6B7E76] font-sans">Total KK</div>
+                    <div className="text-sm font-semibold text-[#0F3D2E] mt-0.5">
+                      {stats.total_kk}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[#6B7E76] font-sans">Total Jiwa</div>
+                    <div className="text-sm font-semibold text-[#0F3D2E] mt-0.5">
+                      {stats.total_jiwa}
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <div className="text-[#6B7E76] font-sans">Total KK</div>
-                  <div className="text-sm font-semibold text-[#0F3D2E] mt-0.5">
-                    {stats.total_kk}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[#6B7E76] font-sans">Total Jiwa</div>
-                  <div className="text-sm font-semibold text-[#0F3D2E] mt-0.5">
-                    {stats.total_jiwa}
-                  </div>
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums pt-2 border-t border-[#F4F7F5] text-[#52665E]">
+                  <span className="font-sans">Tingkat Sambung:</span>
+                  <span className="font-semibold text-[#14533D]">
+                    {desaSessionCount} Desa · {klpSessionCount} Klp
+                  </span>
                 </div>
               </div>
             </div>
@@ -543,18 +608,31 @@ export const KelolaWilayahView: React.FC<KelolaWilayahViewProps> = ({
                   <th className="py-3 px-4 text-right">KK</th>
                   <th className="py-3 px-4 text-right">Jiwa</th>
                   <th className="py-3 px-4 text-right">L / P</th>
+                  <th className="py-3 px-4">Tingkat Sambung</th>
                   <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF3F0] text-sm">
                 {filteredKelompokRows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-[#52665E]">
+                    <td colSpan={9} className="py-10 text-center text-[#52665E]">
                       Belum ada Kelompok pada filter ini.
                     </td>
                   </tr>
                 ) : (
-                  filteredKelompokRows.map(({ klp, desaNama, stats }, idx) => (
+                  filteredKelompokRows.map(
+                    (
+                      {
+                        klp,
+                        desaNama,
+                        stats,
+                        klpSessionCount,
+                        klpRate,
+                        desaSessionCount,
+                        desaRate,
+                      },
+                      idx
+                    ) => (
                     <tr key={klp.id} className="hover:bg-[#F9FBFA]">
                       <td className="py-3 px-4 font-mono text-xs text-[#6B7E76] tabular-nums">
                         {idx + 1}
@@ -576,6 +654,16 @@ export const KelolaWilayahView: React.FC<KelolaWilayahViewProps> = ({
                       </td>
                       <td className="py-3 px-4 text-right font-mono text-xs text-[#52665E] tabular-nums">
                         {stats.total_laki_laki} / {stats.total_perempuan}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs tabular-nums">
+                        <div className="font-semibold text-[#0F3D2E]">
+                          Klp: {klpSessionCount} sesi
+                          {klpSessionCount > 0 ? ` (${klpRate}%)` : ''}
+                        </div>
+                        <div className="text-[11px] text-[#52665E]">
+                          Desa: {desaSessionCount} sesi
+                          {desaSessionCount > 0 ? ` (${desaRate}%)` : ''}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">

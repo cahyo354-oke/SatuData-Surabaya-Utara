@@ -65,23 +65,55 @@ export const KelolaKelompokView: React.FC<KelolaKelompokViewProps> = ({
   );
 
   const rows = useMemo(() => {
+    const desaSessions = sessions.filter(
+      (s) => s.tingkat_sambung === 'Desa' && s.desa_id === activeDesa.id
+    );
     return desaKelompok.map((klp) => {
       const members = jamaahList.filter((j) => j.kelompok_id === klp.id);
+      const memberIdSet = new Set(members.map((m) => m.id));
       const stats = computeDashboardStats(members);
-      const sessionCount = sessions.filter(
+
+      const klpSessions = sessions.filter(
         (s) => s.tingkat_sambung === 'Kelompok' && s.kelompok_id === klp.id
-      ).length;
+      );
+      const klpTarget = klpSessions.reduce(
+        (sum, s) => sum + s.target_jamaah_ids.length,
+        0
+      );
+      const klpHadir = klpSessions.reduce(
+        (sum, s) => sum + s.present_jamaah_ids.length,
+        0
+      );
+      const klpRate =
+        klpTarget > 0 ? Math.round((klpHadir / klpTarget) * 100) : 0;
+
+      let desaHadir = 0;
+      let desaTarget = 0;
+      for (const s of desaSessions) {
+        for (const id of s.target_jamaah_ids) {
+          if (memberIdSet.has(id)) {
+            desaTarget += 1;
+            if (s.present_jamaah_ids.includes(id)) desaHadir += 1;
+          }
+        }
+      }
+      const desaRate =
+        desaTarget > 0 ? Math.round((desaHadir / desaTarget) * 100) : 0;
+
       const account = accountCredentials.find(
         (acc) => acc.role === 'kelompok' && acc.entityId === klp.id
       );
       return {
         klp,
         stats,
-        sessionCount,
+        sessionCount: klpSessions.length,
+        klpRate,
+        desaSessionCount: desaSessions.length,
+        desaRate,
         account,
       };
     });
-  }, [desaKelompok, jamaahList, sessions, accountCredentials]);
+  }, [desaKelompok, jamaahList, sessions, activeDesa.id, accountCredentials]);
 
   const openEditAccount = (acc: RoleAccountCredential) => {
     setEditingAccount(acc);
@@ -306,7 +338,7 @@ export const KelolaKelompokView: React.FC<KelolaKelompokViewProps> = ({
               <th className="py-3 px-4 text-right">Total KK</th>
               <th className="py-3 px-4 text-right">Total Jiwa</th>
               <th className="py-3 px-4 text-right">L / P</th>
-              <th className="py-3 px-4 text-right">Sesi Kelompok</th>
+              <th className="py-3 px-4">Tingkat Sambung</th>
               <th className="py-3 px-4">Akun Login</th>
               <th className="py-3 px-4 text-right">Aksi</th>
             </tr>
@@ -320,7 +352,19 @@ export const KelolaKelompokView: React.FC<KelolaKelompokViewProps> = ({
                 </td>
               </tr>
             ) : (
-              rows.map(({ klp, stats, sessionCount, account }, idx) => (
+              rows.map(
+                (
+                  {
+                    klp,
+                    stats,
+                    sessionCount,
+                    klpRate,
+                    desaSessionCount,
+                    desaRate,
+                    account,
+                  },
+                  idx
+                ) => (
                 <tr key={klp.id} className="hover:bg-[#F9FBFA] transition-colors">
                   <td className="py-3.5 px-4 font-mono text-xs text-[#6B7E76] tabular-nums">
                     {idx + 1}
@@ -349,8 +393,15 @@ export const KelolaKelompokView: React.FC<KelolaKelompokViewProps> = ({
                   <td className="py-3.5 px-4 text-right font-mono text-xs text-[#52665E] tabular-nums">
                     {stats.total_laki_laki} / {stats.total_perempuan}
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono text-xs text-[#52665E] tabular-nums">
-                    {sessionCount} sesi
+                  <td className="py-3.5 px-4 font-mono text-xs tabular-nums">
+                    <div className="font-semibold text-[#0F3D2E]">
+                      Klp: {sessionCount} sesi
+                      {sessionCount > 0 ? ` (${klpRate}%)` : ''}
+                    </div>
+                    <div className="text-[11px] text-[#52665E]">
+                      Desa: {desaSessionCount} sesi
+                      {desaSessionCount > 0 ? ` (${desaRate}%)` : ''}
+                    </div>
                   </td>
                   <td className="py-3.5 px-4">
                     {account && (
@@ -408,7 +459,7 @@ export const KelolaKelompokView: React.FC<KelolaKelompokViewProps> = ({
             Belum ada Kelompok di {activeDesa.nama}.
           </div>
         ) : (
-          rows.map(({ klp, stats, sessionCount }) => (
+          rows.map(({ klp, stats, sessionCount, klpRate, desaSessionCount, desaRate }) => (
             <div
               key={klp.id}
               className="bg-white border border-[#DCE5E0] rounded-xl p-4 space-y-3"
@@ -457,9 +508,12 @@ export const KelolaKelompokView: React.FC<KelolaKelompokViewProps> = ({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[#6B7E76] font-sans">Presensi</div>
+                  <div className="text-[#6B7E76] font-sans">Tingkat Sambung</div>
                   <div className="font-semibold text-[#0F3D2E]">
-                    {sessionCount} sesi
+                    Klp: {sessionCount}{sessionCount > 0 ? ` (${klpRate}%)` : ''}
+                  </div>
+                  <div className="text-[11px] text-[#52665E]">
+                    Desa: {desaSessionCount}{desaSessionCount > 0 ? ` (${desaRate}%)` : ''}
                   </div>
                 </div>
               </div>

@@ -3,6 +3,7 @@ import {
   AttendanceAnalytics,
   AttendanceReportRow,
   AttendanceSession,
+  AttendanceStatus,
   AttendanceTrendPoint,
   CsvImportCandidate,
   CsvImportResult,
@@ -18,10 +19,13 @@ import {
   KelompokEntity,
   MaritalStatus,
   PENGAJIAN_CATEGORIES,
+  PengajianCategory,
+  RawPresensiRow,
   ReportFilter,
   RoleLevel,
   SambungAttendanceStat,
   TINGKAT_SAMBUNG_OPTIONS,
+  TingkatSambung,
 } from '../types/jamaah';
 
 /**
@@ -52,10 +56,15 @@ export function calculateAge(
  * 1. Sudah Menikah -> Dewasa (berapapun usianya)
  * 2. Usia < 3 -> Batita
  * 3. Usia 3 - 5 -> PAUD
- * 4. Usia > 5 - 12 -> Cabe Rawit
- * 5. Usia > 12 - 15 -> Pra Remaja
- * 6. Usia 16 - 22 (Belum Menikah) -> Remaja
- * 7. Usia > 22 & Belum Menikah -> Pra Nikah
+ * 4. Usia 6 - 7 -> Caberawit Kelas 1
+ * 5. Usia 8 -> Caberawit Kelas 2
+ * 6. Usia 9 -> Caberawit Kelas 3
+ * 7. Usia 10 -> Caberawit Kelas 4
+ * 8. Usia 11 -> Caberawit Kelas 5
+ * 9. Usia 12 -> Caberawit Kelas 6
+ * 10. Usia > 12 - 15 -> Pra Remaja
+ * 11. Usia 16 - 22 (Belum Menikah) -> Remaja
+ * 12. Usia > 22 & Belum Menikah -> Pra Nikah
  */
 export function determineJenjang(
   age: number,
@@ -70,8 +79,23 @@ export function determineJenjang(
   if (age <= 5) {
     return 'PAUD';
   }
+  if (age <= 7) {
+    return 'Caberawit Kelas 1';
+  }
+  if (age === 8) {
+    return 'Caberawit Kelas 2';
+  }
+  if (age === 9) {
+    return 'Caberawit Kelas 3';
+  }
+  if (age === 10) {
+    return 'Caberawit Kelas 4';
+  }
+  if (age === 11) {
+    return 'Caberawit Kelas 5';
+  }
   if (age <= 12) {
-    return 'Cabe Rawit';
+    return 'Caberawit Kelas 6';
   }
   if (age <= 15) {
     return 'Pra Remaja';
@@ -82,6 +106,62 @@ export function determineJenjang(
   return 'Pra Nikah';
 }
 
+export function normalizeJenjangStatus(
+  raw?: string | null,
+  tanggalLahir?: string,
+  maritalStatus: MaritalStatus = 'Belum Menikah',
+  referenceDate: Date = new Date()
+): JenjangStatus {
+  const trimmed = (raw || '').trim();
+  const exact = ALL_JENJANG.find(
+    (j) => j.toLowerCase() === trimmed.toLowerCase()
+  );
+  if (exact) return exact;
+
+  const lower = trimmed.toLowerCase();
+  if (lower === 'cabe rawit' || lower === 'caberawit') {
+    if (tanggalLahir) {
+      const age = calculateAge(tanggalLahir, referenceDate);
+      if (age >= 6 && age <= 12) {
+        return determineJenjang(age, 'Belum Menikah');
+      }
+    }
+    return 'Caberawit Kelas 1';
+  }
+
+  const classMatch = lower.match(/cabe\s*rawit\s*(?:kelas)?\s*([1-6])/);
+  if (classMatch) {
+    return `Caberawit Kelas ${classMatch[1]}` as JenjangStatus;
+  }
+
+  if (tanggalLahir) {
+    return determineJenjang(
+      calculateAge(tanggalLahir, referenceDate),
+      maritalStatus
+    );
+  }
+  return 'Dewasa';
+}
+
+export function normalizePengajianCategory(
+  raw?: string | null
+): PengajianCategory {
+  const trimmed = (raw || '').trim();
+  const exact = PENGAJIAN_CATEGORIES.find(
+    (c) => c.toLowerCase() === trimmed.toLowerCase()
+  );
+  if (exact) return exact;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'cabe rawit' || lower === 'caberawit') {
+    return 'Caberawit Kelas 1';
+  }
+  const classMatch = lower.match(/cabe\s*rawit\s*(?:kelas)?\s*([1-6])/);
+  if (classMatch) {
+    return `Caberawit Kelas ${classMatch[1]}` as PengajianCategory;
+  }
+  return 'Dewasa';
+}
+
 export function getEffectiveJenjang(
   record: Pick<
     JamaahRecord,
@@ -90,10 +170,33 @@ export function getEffectiveJenjang(
   referenceDate: Date = new Date()
 ): JenjangStatus {
   if (record.is_manual_jenjang) {
-    return record.status_jenjang;
+    return normalizeJenjangStatus(
+      record.status_jenjang,
+      record.tanggal_lahir,
+      record.status_pernikahan,
+      referenceDate
+    );
   }
   const age = calculateAge(record.tanggal_lahir, referenceDate);
   return determineJenjang(age, record.status_pernikahan);
+}
+
+export function getSessionAttendanceStatus(
+  session: Pick<AttendanceSession, 'present_jamaah_ids' | 'status_by_jamaah'>,
+  jamaahId: string
+): AttendanceStatus {
+  if (session.present_jamaah_ids.includes(jamaahId)) {
+    return 'Hadir';
+  }
+  const explicit = session.status_by_jamaah?.[jamaahId];
+  if (
+    explicit === 'Sakit' ||
+    explicit === 'Ijin' ||
+    explicit === 'Alfa'
+  ) {
+    return explicit;
+  }
+  return 'Alfa';
 }
 
 export function computeDashboardStats(
@@ -107,7 +210,12 @@ export function computeDashboardStats(
   const by_jenjang: Record<JenjangStatus, number> = {
     Batita: 0,
     PAUD: 0,
-    'Cabe Rawit': 0,
+    'Caberawit Kelas 1': 0,
+    'Caberawit Kelas 2': 0,
+    'Caberawit Kelas 3': 0,
+    'Caberawit Kelas 4': 0,
+    'Caberawit Kelas 5': 0,
+    'Caberawit Kelas 6': 0,
     'Pra Remaja': 0,
     Remaja: 0,
     'Pra Nikah': 0,
@@ -211,10 +319,20 @@ export function computeAttendanceReport(
       });
 
       const total_pertemuan = relevantSessions.length;
-      const jumlah_hadir = relevantSessions.filter((s) =>
-        s.present_jamaah_ids.includes(person.id)
-      ).length;
-      const tidak_hadir = Math.max(0, total_pertemuan - jumlah_hadir);
+      let jumlah_hadir = 0;
+      let jumlah_sakit = 0;
+      let jumlah_ijin = 0;
+      let jumlah_alfa = 0;
+
+      for (const s of relevantSessions) {
+        const status = getSessionAttendanceStatus(s, person.id);
+        if (status === 'Hadir') jumlah_hadir += 1;
+        else if (status === 'Sakit') jumlah_sakit += 1;
+        else if (status === 'Ijin') jumlah_ijin += 1;
+        else jumlah_alfa += 1;
+      }
+
+      const tidak_hadir = jumlah_sakit + jumlah_ijin + jumlah_alfa;
       const persentase =
         total_pertemuan > 0
           ? Math.round((jumlah_hadir / total_pertemuan) * 100)
@@ -231,6 +349,9 @@ export function computeAttendanceReport(
         kelompok_kode: person.kelompok_kode || '',
         total_pertemuan,
         jumlah_hadir,
+        jumlah_sakit,
+        jumlah_ijin,
+        jumlah_alfa,
         tidak_hadir,
         persentase,
       };
@@ -376,7 +497,9 @@ export function generateAttendanceCsv(
     'Status / Jenjang',
     'Total Pertemuan',
     'Jumlah Hadir',
-    'Tidak Hadir',
+    'Sakit',
+    'Ijin',
+    'Alfa',
     'Persentase Kehadiran (%)',
   ];
 
@@ -395,7 +518,9 @@ export function generateAttendanceCsv(
         row.status_jenjang,
         row.total_pertemuan,
         row.jumlah_hadir,
-        row.tidak_hadir,
+        row.jumlah_sakit,
+        row.jumlah_ijin,
+        row.jumlah_alfa,
         `${row.persentase}%`,
       ]
         .map(escapeCsvCell)
@@ -438,6 +563,8 @@ export function generateJamaahTemplateCsv(): string {
     'Nama Lengkap',
     'Jenis Kelamin',
     'No. KK',
+    'No. WhatsApp',
+    'Alamat',
     'Tanggal Lahir (YYYY-MM-DD)',
     'Status Pernikahan',
     'Status Jenjang (Opsional)',
@@ -451,6 +578,8 @@ export function generateJamaahTemplateCsv(): string {
       'H. Samsul Hadi',
       'Laki-laki',
       '3578011234560001',
+      '081234567890',
+      'Jl. Kenjeran No. 12, Surabaya',
       '1984-06-15',
       'Sudah Menikah',
       'Dewasa',
@@ -462,6 +591,8 @@ export function generateJamaahTemplateCsv(): string {
       'Hj. Siti Rohmah',
       'Perempuan',
       '3578011234560001',
+      '081298765432',
+      'Jl. Kenjeran No. 12, Surabaya',
       '1988-11-20',
       'Sudah Menikah',
       'Dewasa',
@@ -473,6 +604,8 @@ export function generateJamaahTemplateCsv(): string {
       'Rizky Maulana',
       'Laki-laki',
       '3578011234560001',
+      '085611223344',
+      'Jl. Tambak Wedi Baru No. 5',
       '2006-03-10',
       'Belum Menikah',
       'Remaja',
@@ -484,9 +617,11 @@ export function generateJamaahTemplateCsv(): string {
       'Aisyah Rahmadani',
       'Perempuan',
       '3578011234560001',
+      '',
+      'Jl. Kedung Cowek No. 8',
       '2015-08-25',
       'Belum Menikah',
-      'Cabe Rawit',
+      'Caberawit Kelas 5',
       '',
       '',
     ],
@@ -519,6 +654,8 @@ export function generateAllJamaahCsv(
     'Kelompok',
     'Jenis Kelamin',
     'No. KK',
+    'No. WhatsApp',
+    'Alamat',
     'Tanggal Lahir',
     'Usia (Tahun)',
     'Status Pernikahan',
@@ -543,6 +680,8 @@ export function generateAllJamaahCsv(
         klpName,
         item.jenis_kelamin || 'Laki-laki',
         item.no_kk || '',
+        item.no_wa || '',
+        item.alamat || '',
         item.tanggal_lahir,
         age,
         item.status_pernikahan,
@@ -735,6 +874,16 @@ export function parseJamaahCsv(csvContent: string): CsvImportResult {
     else if (col.includes('kelamin') || col.includes('gender') || col === 'jk')
       headerMap.gender = idx;
     else if (col.includes('kk')) headerMap.no_kk = idx;
+    else if (col.includes('alamat') || col.includes('address'))
+      headerMap.alamat = idx;
+    else if (
+      col.includes('wa') ||
+      col.includes('whatsapp') ||
+      col.includes('nohp') ||
+      col.includes('telepon') ||
+      col.includes('telp')
+    )
+      headerMap.no_wa = idx;
     else if (col.includes('lahir') || col.includes('tgl') || col.includes('birth'))
       headerMap.tgl_lahir = idx;
     else if (col.includes('nikah') || col.includes('pernikahan') || col.includes('statuskawin'))
@@ -790,6 +939,12 @@ export function parseJamaahCsv(csvContent: string): CsvImportResult {
     const rawKk =
       headerMap.no_kk !== undefined ? (row[headerMap.no_kk] || '').trim() : '';
 
+    const rawAlamat =
+      headerMap.alamat !== undefined ? (row[headerMap.alamat] || '').trim() : '';
+
+    const rawNoWa =
+      headerMap.no_wa !== undefined ? (row[headerMap.no_wa] || '').trim() : '';
+
     const rawDate =
       headerMap.tgl_lahir !== undefined ? row[headerMap.tgl_lahir] : '';
     const normDate = normalizeDateString(rawDate);
@@ -814,12 +969,19 @@ export function parseJamaahCsv(csvContent: string): CsvImportResult {
 
     if (headerMap.jenjang !== undefined && row[headerMap.jenjang]) {
       const explicitJenjang = row[headerMap.jenjang].trim();
-      const match = ALL_JENJANG.find(
-        (j) => j.toLowerCase() === explicitJenjang.toLowerCase()
-      );
-      if (match) {
-        statusJenjang = match;
-        isManual = match !== autoJenjang;
+      const lowerExplicit = explicitJenjang.toLowerCase();
+      const isKnown =
+        ALL_JENJANG.some((j) => j.toLowerCase() === lowerExplicit) ||
+        lowerExplicit === 'cabe rawit' ||
+        lowerExplicit === 'caberawit' ||
+        /cabe\s*rawit\s*(?:kelas)?\s*[1-6]/.test(lowerExplicit);
+      if (isKnown) {
+        statusJenjang = normalizeJenjangStatus(
+          explicitJenjang,
+          finalBirthDate,
+          maritalStatus
+        );
+        isManual = statusJenjang !== autoJenjang;
       }
     }
 
@@ -838,6 +1000,8 @@ export function parseJamaahCsv(csvContent: string): CsvImportResult {
       nama_lengkap: rawNama,
       jenis_kelamin: gender,
       no_kk: rawKk,
+      alamat: rawAlamat,
+      no_wa: rawNoWa,
       tanggal_lahir: finalBirthDate,
       status_pernikahan: maritalStatus,
       status_jenjang: statusJenjang,
@@ -1129,6 +1293,10 @@ export function computeAttendanceAnalytics(
     );
   }
 
+  const totalSakitSlots = reportRows.reduce((sum, r) => sum + r.jumlah_sakit, 0);
+  const totalIjinSlots = reportRows.reduce((sum, r) => sum + r.jumlah_ijin, 0);
+  const totalAlfaSlots = reportRows.reduce((sum, r) => sum + r.jumlah_alfa, 0);
+
   const overallRate =
     totalTargetSlots > 0
       ? Math.round((totalHadirSlots / totalTargetSlots) * 100)
@@ -1138,6 +1306,9 @@ export function computeAttendanceAnalytics(
     overallRate,
     totalSessions: trendPoints.length,
     totalHadirSlots,
+    totalSakitSlots,
+    totalIjinSlots,
+    totalAlfaSlots,
     totalTargetSlots,
     trendPoints,
     byJenjang,
@@ -1196,3 +1367,183 @@ export function filterPengajianParticipants(
     return true;
   });
 }
+
+export function deterministicUuid(seed: string): string {
+  const hash32 = (input: string, init: number): number => {
+    let h = init >>> 0;
+    for (let i = 0; i < input.length; i++) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return h >>> 0;
+  };
+
+  const p1 = hash32(seed + '#1', 0x811c9dc5).toString(16).padStart(8, '0');
+  const p2 = hash32(seed + '#2', 0x9e3779b9).toString(16).padStart(8, '0');
+  const p3 = hash32(seed + '#3', 0x85ebca6b).toString(16).padStart(8, '0');
+  const p4 = hash32(seed + '#4', 0xc2b2ae35).toString(16).padStart(8, '0');
+  const hex = `${p1}${p2}${p3}${p4}`;
+
+  const variantNibble = ['8', '9', 'a', 'b'][parseInt(hex[16], 16) % 4];
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variantNibble}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+export function formatWhatsappUrl(raw?: string): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/[^0-9]/g, '');
+  if (digits.length < 8) return null;
+  const normalized = digits.startsWith('0')
+    ? `62${digits.slice(1)}`
+    : digits.startsWith('62')
+    ? digits
+    : `62${digits}`;
+  return `https://wa.me/${normalized}`;
+}
+
+export interface PresensiSessionMeta {
+  desa_id?: string;
+  kelompok_id?: string;
+  catatan?: string;
+}
+
+export function buildSessionsFromPresensiRows(
+  rows: RawPresensiRow[],
+  options: {
+    jamaahList: JamaahRecord[];
+    kelompokList: KelompokEntity[];
+    desaList: DesaEntity[];
+    defaultDaerahId: string;
+    statusMap?: Record<string, AttendanceStatus>;
+    metaMap?: Record<string, PresensiSessionMeta>;
+  }
+): AttendanceSession[] {
+  const {
+    jamaahList,
+    kelompokList,
+    desaList,
+    defaultDaerahId,
+    statusMap = {},
+    metaMap = {},
+  } = options;
+
+  const jamaahMap = new Map(jamaahList.map((j) => [j.id, j]));
+  const kelompokMap = new Map(kelompokList.map((k) => [k.id, k]));
+  const desaMap = new Map(desaList.map((d) => [d.id, d]));
+
+  const sessionMap = new Map<
+    string,
+    {
+      tanggal: string;
+      kategori: PengajianCategory;
+      tingkat_sambung: TingkatSambung;
+      target_ids: string[];
+      present_ids: string[];
+      status_by_jamaah: Record<string, AttendanceStatus>;
+      daerah_id: string;
+      desa_id?: string;
+      kelompok_id?: string;
+      kelompok_kode: string;
+      catatan: string;
+      created_at: string;
+    }
+  >();
+
+  for (const row of rows) {
+    if (!row.jamaah_id) continue;
+    const kategori = normalizePengajianCategory(row.jenjang);
+    const tingkatSambung: TingkatSambung =
+      row.tingkat_sambung === 'Desa' || row.tingkat_sambung === 'Daerah'
+        ? row.tingkat_sambung
+        : 'Kelompok';
+
+    const jamaah = jamaahMap.get(row.jamaah_id);
+    const klp = jamaah?.kelompok_id ? kelompokMap.get(jamaah.kelompok_id) : undefined;
+    const resolvedDesaId = klp?.desa_id || jamaah?.desa_id || undefined;
+    const desa = resolvedDesaId ? desaMap.get(resolvedDesaId) : undefined;
+    const resolvedDaerahId =
+      desa?.daerah_id || klp?.daerah_id || jamaah?.daerah_id || defaultDaerahId;
+
+    let scopeId = resolvedDaerahId || 'daerah';
+    if (tingkatSambung === 'Kelompok') {
+      scopeId = klp?.id || jamaah?.kelompok_id || 'unknown-klp';
+    } else if (tingkatSambung === 'Desa') {
+      scopeId = resolvedDesaId || 'unknown-desa';
+    }
+
+    const sessionKey = `${row.tanggal}|${kategori}|${tingkatSambung}|${scopeId}`;
+    const meta = metaMap[sessionKey];
+
+    if (!sessionMap.has(sessionKey)) {
+      const finalKelompokId =
+        tingkatSambung === 'Kelompok'
+          ? meta?.kelompok_id || klp?.id || jamaah?.kelompok_id
+          : undefined;
+      const finalDesaId =
+        tingkatSambung === 'Daerah'
+          ? undefined
+          : meta?.desa_id ||
+            (finalKelompokId ? kelompokMap.get(finalKelompokId)?.desa_id : undefined) ||
+            resolvedDesaId;
+
+      const resolvedKode =
+        tingkatSambung === 'Kelompok'
+          ? (finalKelompokId ? kelompokMap.get(finalKelompokId)?.kode : undefined) ||
+            jamaah?.kelompok_kode ||
+            'KLP-01'
+          : tingkatSambung === 'Desa'
+          ? (finalDesaId ? desaMap.get(finalDesaId)?.kode : undefined) || 'DS-01'
+          : 'DRH-SBY';
+
+      sessionMap.set(sessionKey, {
+        tanggal: row.tanggal,
+        kategori,
+        tingkat_sambung: tingkatSambung,
+        target_ids: [],
+        present_ids: [],
+        status_by_jamaah: {},
+        daerah_id: resolvedDaerahId,
+        desa_id: finalDesaId,
+        kelompok_id: finalKelompokId,
+        kelompok_kode: resolvedKode,
+        catatan: meta?.catatan || `Sambung ${tingkatSambung} ${kategori}`,
+        created_at: row.created_at || new Date().toISOString(),
+      });
+    }
+
+    const sess = sessionMap.get(sessionKey)!;
+    if (!sess.target_ids.includes(row.jamaah_id)) {
+      sess.target_ids.push(row.jamaah_id);
+    }
+
+    if (row.hadir) {
+      if (!sess.present_ids.includes(row.jamaah_id)) {
+        sess.present_ids.push(row.jamaah_id);
+      }
+      sess.status_by_jamaah[row.jamaah_id] = 'Hadir';
+    } else {
+      const scopedDetailKey = `${sessionKey}|${row.jamaah_id}`;
+      const legacyDetailKey = `${row.tanggal}|${kategori}|${tingkatSambung}|${row.jamaah_id}`;
+      const storedStatus = statusMap[scopedDetailKey] || statusMap[legacyDetailKey];
+      sess.status_by_jamaah[row.jamaah_id] =
+        storedStatus === 'Sakit' || storedStatus === 'Ijin' ? storedStatus : 'Alfa';
+    }
+  }
+
+  return Array.from(sessionMap.entries()).map(([sessionKey, sess]) => ({
+    id: deterministicUuid(`session:${sessionKey}`),
+    tanggal: sess.tanggal,
+    kategori: sess.kategori,
+    tingkat_sambung: sess.tingkat_sambung,
+    target_jamaah_ids: sess.target_ids,
+    present_jamaah_ids: sess.present_ids,
+    status_by_jamaah: sess.status_by_jamaah,
+    catatan: sess.catatan,
+    daerah_id: sess.daerah_id,
+    desa_id: sess.desa_id,
+    kelompok_id: sess.kelompok_id,
+    kelompok_kode: sess.kelompok_kode,
+    created_at: sess.created_at,
+    updated_at: sess.created_at,
+  }));
+}
+

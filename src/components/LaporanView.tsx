@@ -18,6 +18,7 @@ import {
   computeGroupAttendanceSummaries,
   formatTanggalIndonesia,
   generateAttendanceCsv,
+  getSessionAttendanceStatus,
 } from '../utils/jamaahLogic';
 import { exportAttendancePdf } from '../utils/pdfReport';
 import { AttendanceAnalyticsSection } from './AttendanceAnalyticsSection';
@@ -165,17 +166,111 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
     );
   }, [activeRole, desaId, desaList, reportRows]);
 
-  const matchingSessionCount = useMemo(() => {
-    return sessions.filter((s) => {
-      if (startDate && s.tanggal < startDate) return false;
-      if (endDate && s.tanggal > endDate) return false;
-      if (jenjang !== 'Semua' && s.kategori !== jenjang) return false;
-      if (tingkatSambung !== 'Semua' && s.tingkat_sambung !== tingkatSambung) {
-        return false;
+  const filteredSessions = useMemo(() => {
+    const selectedKlpDesaId =
+      kelompokId !== 'Semua' ? kelompokMap.get(kelompokId)?.desa_id : undefined;
+
+    return sessions
+      .filter((s) => {
+        if (startDate && s.tanggal < startDate) return false;
+        if (endDate && s.tanggal > endDate) return false;
+        if (jenjang !== 'Semua' && s.kategori !== jenjang) return false;
+        if (
+          tingkatSambung !== 'Semua' &&
+          s.tingkat_sambung !== tingkatSambung
+        ) {
+          return false;
+        }
+        if (activeRole === 'daerah' && desaId !== 'Semua') {
+          if (
+            (s.tingkat_sambung === 'Kelompok' || s.tingkat_sambung === 'Desa') &&
+            s.desa_id !== desaId
+          ) {
+            return false;
+          }
+        }
+        if (activeRole !== 'kelompok' && kelompokId !== 'Semua') {
+          if (
+            s.tingkat_sambung === 'Kelompok' &&
+            s.kelompok_id !== kelompokId
+          ) {
+            return false;
+          }
+          if (
+            s.tingkat_sambung === 'Desa' &&
+            selectedKlpDesaId &&
+            s.desa_id !== selectedKlpDesaId
+          ) {
+            return false;
+          }
+        }
+        return true;
+      })
+      .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+  }, [
+    sessions,
+    startDate,
+    endDate,
+    jenjang,
+    tingkatSambung,
+    activeRole,
+    desaId,
+    kelompokId,
+    kelompokMap,
+  ]);
+
+  const matchingSessionCount = filteredSessions.length;
+
+  const kelompokSambungStatsMap = useMemo(() => {
+    const map = new Map<
+      string,
+      { klpCount: number; klpRate: number; desaCount: number; desaRate: number }
+    >();
+    if (activeRole === 'kelompok') return map;
+
+    for (const klp of scopedKelompokList) {
+      const memberIds = new Set(
+        jamaahList.filter((j) => j.kelompok_id === klp.id).map((j) => j.id)
+      );
+      const klpSessions = filteredSessions.filter(
+        (s) => s.tingkat_sambung === 'Kelompok' && s.kelompok_id === klp.id
+      );
+      const klpTarget = klpSessions.reduce(
+        (sum, s) => sum + s.target_jamaah_ids.length,
+        0
+      );
+      const klpHadir = klpSessions.reduce(
+        (sum, s) => sum + s.present_jamaah_ids.length,
+        0
+      );
+      const klpRate =
+        klpTarget > 0 ? Math.round((klpHadir / klpTarget) * 100) : 0;
+
+      const desaSessions = filteredSessions.filter(
+        (s) => s.tingkat_sambung === 'Desa' && s.desa_id === klp.desa_id
+      );
+      let desaTarget = 0;
+      let desaHadir = 0;
+      for (const s of desaSessions) {
+        for (const id of s.target_jamaah_ids) {
+          if (memberIds.has(id)) {
+            desaTarget += 1;
+            if (s.present_jamaah_ids.includes(id)) desaHadir += 1;
+          }
+        }
       }
-      return true;
-    }).length;
-  }, [sessions, startDate, endDate, jenjang, tingkatSambung]);
+      const desaRate =
+        desaTarget > 0 ? Math.round((desaHadir / desaTarget) * 100) : 0;
+
+      map.set(klp.id, {
+        klpCount: klpSessions.length,
+        klpRate,
+        desaCount: desaSessions.length,
+        desaRate,
+      });
+    }
+    return map;
+  }, [activeRole, scopedKelompokList, jamaahList, filteredSessions]);
 
   const averagePct = useMemo(() => {
     const activeRows = reportRows.filter((r) => r.total_pertemuan > 0);
@@ -232,6 +327,7 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
       desaSummaries,
       kelompokSummaries,
       reportRows,
+      filteredSessions,
       desaMap,
       kelompokMap,
     });
@@ -437,6 +533,8 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
         activeRole={activeRole}
         title="Grafik & Analisis Kehadiran"
         subtitle="Visualisasi otomatis sesuai periode, wilayah, jenjang, gender, dan tingkat sambung yang dipilih"
+        onPrintReport={() => window.print()}
+        onExportPdf={handleExportPdf}
       />
 
       {/* Rekap Persentase Wilayah (Desa & Daerah) */}
@@ -507,12 +605,15 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
                     <th className="py-2.5 px-3">Desa</th>
                   )}
                   <th className="py-2.5 px-3 text-right">Peserta Wajib</th>
+                  <th className="py-2.5 px-3">Tingkat Sambung</th>
                   <th className="py-2.5 px-3 text-right">Hadir / Slot</th>
                   <th className="py-2.5 px-3 text-right">Rata-rata Hadir</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF3F0]">
-                {kelompokSummaries.map((row) => (
+                {kelompokSummaries.map((row) => {
+                  const sStat = kelompokSambungStatsMap.get(row.group_id);
+                  return (
                   <tr key={row.group_id} className="hover:bg-[#F9FBFA]">
                     <td className="py-2.5 px-3">
                       <span className="font-semibold text-[#11221B]">
@@ -529,6 +630,16 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
                     )}
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums">
                       {row.total_jamaah}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-xs tabular-nums">
+                      <div className="text-[#0F3D2E] font-semibold">
+                        Klp: {sStat?.klpCount ?? 0} sesi
+                        {(sStat?.klpCount ?? 0) > 0 ? ` (${sStat?.klpRate}%)` : ''}
+                      </div>
+                      <div className="text-[11px] text-[#52665E]">
+                        Desa: {sStat?.desaCount ?? 0} sesi
+                        {(sStat?.desaCount ?? 0) > 0 ? ` (${sStat?.desaRate}%)` : ''}
+                      </div>
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-xs text-[#52665E] tabular-nums">
                       {row.total_hadir} / {row.total_slot}
@@ -549,7 +660,115 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
                       </span>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Daftar Sesi Pengajian Tercatat (Kelompok / Desa / Daerah) */}
+      {filteredSessions.length > 0 && (
+        <section
+          aria-label="Daftar Sesi Pengajian Tercatat"
+          className="bg-white border border-[#DCE5E0] rounded-xl p-5 space-y-3 print-container"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#EBF0ED] pb-3">
+            <div>
+              <h2 className="text-base font-semibold text-[#11221B]">
+                Daftar Sesi Pengajian Tercatat (Kelompok / Desa / Daerah)
+              </h2>
+              <p className="text-xs text-[#52665E]">
+                Ringkasan per sesi pengajian yang masuk dalam cakupan laporan ini
+              </p>
+            </div>
+            <span className="text-xs font-mono font-semibold text-[#0F3D2E] tabular-nums">
+              {filteredSessions.length} sesi
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[#DCE5E0] bg-[#F6F8F7] text-xs font-semibold text-[#52665E]">
+                  <th className="py-2.5 px-3">Tanggal</th>
+                  <th className="py-2.5 px-3">Kategori</th>
+                  <th className="py-2.5 px-3">Tingkat Sambung</th>
+                  <th className="py-2.5 px-3">Wilayah</th>
+                  <th className="py-2.5 px-3 text-right">Hadir</th>
+                  <th className="py-2.5 px-3 text-right">Sakit</th>
+                  <th className="py-2.5 px-3 text-right">Ijin</th>
+                  <th className="py-2.5 px-3 text-right">Alfa</th>
+                  <th className="py-2.5 px-3 text-right">Persentase</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEF3F0]">
+                {filteredSessions.map((sess) => {
+                  const klpObj = sess.kelompok_id
+                    ? kelompokMap.get(sess.kelompok_id)
+                    : undefined;
+                  const desaObj = sess.desa_id
+                    ? desaMap.get(sess.desa_id)
+                    : klpObj?.desa_id
+                    ? desaMap.get(klpObj.desa_id)
+                    : undefined;
+                  const wilayahLabel =
+                    sess.tingkat_sambung === 'Kelompok'
+                      ? `${klpObj?.nama || sess.kelompok_kode}${
+                          desaObj ? ` (${desaObj.nama})` : ''
+                        }`
+                      : sess.tingkat_sambung === 'Desa'
+                      ? desaObj?.nama || sess.kelompok_kode
+                      : 'Daerah Surabaya Utara';
+
+                  let sHadir = 0;
+                  let sSakit = 0;
+                  let sIjin = 0;
+                  let sAlfa = 0;
+                  for (const jid of sess.target_jamaah_ids) {
+                    const st = getSessionAttendanceStatus(sess, jid);
+                    if (st === 'Hadir') sHadir++;
+                    else if (st === 'Sakit') sSakit++;
+                    else if (st === 'Ijin') sIjin++;
+                    else sAlfa++;
+                  }
+                  const total = sess.target_jamaah_ids.length;
+                  const pct =
+                    total > 0 ? Math.round((sHadir / total) * 100) : 0;
+
+                  return (
+                    <tr key={sess.id} className="hover:bg-[#F9FBFA]">
+                      <td className="py-2.5 px-3 font-mono text-xs text-[#11221B] tabular-nums whitespace-nowrap">
+                        {formatTanggalIndonesia(sess.tanggal)}
+                      </td>
+                      <td className="py-2.5 px-3 text-xs font-semibold text-[#0F3D2E] whitespace-nowrap">
+                        {sess.kategori}
+                      </td>
+                      <td className="py-2.5 px-3 text-xs text-[#3E524A] whitespace-nowrap">
+                        Sambung {sess.tingkat_sambung}
+                      </td>
+                      <td className="py-2.5 px-3 text-xs text-[#11221B]">
+                        {wilayahLabel}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-xs font-semibold text-[#14533D] tabular-nums">
+                        {sHadir}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-xs text-sky-700 tabular-nums">
+                        {sSakit}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-xs text-amber-700 tabular-nums">
+                        {sIjin}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-xs text-red-700 tabular-nums">
+                        {sAlfa}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-xs font-bold text-[#0F3D2E] tabular-nums">
+                        {pct}% ({sHadir}/{total})
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -615,7 +834,9 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
                 <th className="py-3 px-3">Status</th>
                 <th className="py-3 px-3 text-right">Total Pertemuan</th>
                 <th className="py-3 px-3 text-right">Jumlah Hadir</th>
-                <th className="py-3 px-3 text-right">Tidak Hadir</th>
+                <th className="py-3 px-3 text-right">Sakit</th>
+                <th className="py-3 px-3 text-right">Ijin</th>
+                <th className="py-3 px-3 text-right">Alfa</th>
                 <th className="py-3 px-3 text-right">Persentase (%)</th>
               </tr>
             </thead>
@@ -623,7 +844,7 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
               {reportRows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={activeRole !== 'kelompok' ? 9 : 8}
+                    colSpan={activeRole !== 'kelompok' ? 11 : 10}
                     className="py-10 text-center text-[#52665E]"
                   >
                     Belum ada data peserta untuk filter yang dipilih.
@@ -680,8 +901,14 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
                       <td className="py-3 px-3 text-right font-mono font-semibold text-[#14533D] tabular-nums">
                         {row.jumlah_hadir}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono text-[#52665E] tabular-nums">
-                        {row.tidak_hadir}
+                      <td className="py-3 px-3 text-right font-mono text-sky-700 tabular-nums">
+                        {row.jumlah_sakit}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono text-amber-700 tabular-nums">
+                        {row.jumlah_ijin}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono text-red-700 tabular-nums">
+                        {row.jumlah_alfa}
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums">
                         <span
@@ -733,8 +960,9 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
                       {row.status_jenjang}
                     </span>
                     <span>
-                      Hadir {row.jumlah_hadir}/{row.total_pertemuan} · Absen{' '}
-                      {row.tidak_hadir}
+                      Hadir {row.jumlah_hadir}/{row.total_pertemuan} · Sakit{' '}
+                      {row.jumlah_sakit} · Ijin {row.jumlah_ijin} · Alfa{' '}
+                      {row.jumlah_alfa}
                     </span>
                   </div>
                 </div>

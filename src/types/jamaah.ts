@@ -15,7 +15,12 @@ export type MaritalStatus = 'Belum Menikah' | 'Sudah Menikah';
 export type JenjangStatus =
   | 'Batita'
   | 'PAUD'
-  | 'Cabe Rawit'
+  | 'Caberawit Kelas 1'
+  | 'Caberawit Kelas 2'
+  | 'Caberawit Kelas 3'
+  | 'Caberawit Kelas 4'
+  | 'Caberawit Kelas 5'
+  | 'Caberawit Kelas 6'
   | 'Pra Remaja'
   | 'Remaja'
   | 'Pra Nikah'
@@ -25,12 +30,23 @@ export type PengajianCategory = Exclude<JenjangStatus, 'Batita'>;
 
 export type TingkatSambung = 'Kelompok' | 'Desa' | 'Daerah';
 
+export type AttendanceStatus = 'Hadir' | 'Sakit' | 'Ijin' | 'Alfa';
+
+export type AbsentReason = Exclude<AttendanceStatus, 'Hadir'>;
+
+export const ABSENT_REASONS: AbsentReason[] = ['Sakit', 'Ijin', 'Alfa'];
+
 export const GENDER_OPTIONS: Gender[] = ['Laki-laki', 'Perempuan'];
 
 export const ALL_JENJANG: JenjangStatus[] = [
   'Batita',
   'PAUD',
-  'Cabe Rawit',
+  'Caberawit Kelas 1',
+  'Caberawit Kelas 2',
+  'Caberawit Kelas 3',
+  'Caberawit Kelas 4',
+  'Caberawit Kelas 5',
+  'Caberawit Kelas 6',
   'Pra Remaja',
   'Remaja',
   'Pra Nikah',
@@ -39,7 +55,12 @@ export const ALL_JENJANG: JenjangStatus[] = [
 
 export const PENGAJIAN_CATEGORIES: PengajianCategory[] = [
   'PAUD',
-  'Cabe Rawit',
+  'Caberawit Kelas 1',
+  'Caberawit Kelas 2',
+  'Caberawit Kelas 3',
+  'Caberawit Kelas 4',
+  'Caberawit Kelas 5',
+  'Caberawit Kelas 6',
   'Pra Remaja',
   'Remaja',
   'Pra Nikah',
@@ -65,6 +86,7 @@ export const DEFAULT_DAPUKAN_EKSTERNAL: string[] = [
   'Persinas',
   'Forsgi',
   'Senkom',
+  'LDII',
 ];
 
 /**
@@ -106,6 +128,8 @@ export interface JamaahRecord {
   nama_lengkap: string;
   jenis_kelamin: Gender;
   no_kk: string;
+  alamat?: string;
+  no_wa?: string;
   tanggal_lahir: string; // YYYY-MM-DD
   status_pernikahan: MaritalStatus;
   status_jenjang: JenjangStatus;
@@ -127,6 +151,7 @@ export interface AttendanceSession {
   tingkat_sambung: TingkatSambung;
   present_jamaah_ids: string[];
   target_jamaah_ids: string[];
+  status_by_jamaah?: Record<string, AttendanceStatus>;
   catatan?: string;
   daerah_id: string;
   desa_id?: string;
@@ -134,6 +159,16 @@ export interface AttendanceSession {
   kelompok_kode: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface RawPresensiRow {
+  id: string;
+  tanggal: string;
+  jenjang: string;
+  tingkat_sambung: string;
+  jamaah_id: string;
+  hadir: boolean;
+  created_at: string;
 }
 
 export interface DapukanCatalog {
@@ -182,6 +217,9 @@ export interface AttendanceReportRow {
   kelompok_kode: string;
   total_pertemuan: number;
   jumlah_hadir: number;
+  jumlah_sakit: number;
+  jumlah_ijin: number;
+  jumlah_alfa: number;
   tidak_hadir: number;
   persentase: number;
 }
@@ -203,6 +241,8 @@ export interface CsvImportCandidate {
   nama_lengkap: string;
   jenis_kelamin: Gender;
   no_kk: string;
+  alamat?: string;
+  no_wa?: string;
   tanggal_lahir: string;
   status_pernikahan: MaritalStatus;
   status_jenjang: JenjangStatus;
@@ -291,6 +331,9 @@ export interface AttendanceAnalytics {
   overallRate: number;
   totalSessions: number;
   totalHadirSlots: number;
+  totalSakitSlots: number;
+  totalIjinSlots: number;
+  totalAlfaSlots: number;
   totalTargetSlots: number;
   trendPoints: AttendanceTrendPoint[];
   byJenjang: JenjangAttendanceStat[];

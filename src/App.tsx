@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AttendanceSession,
+  AttendanceStatus,
   AuthSession,
   CsvImportCandidate,
   DaerahEntity,
@@ -13,20 +14,21 @@ import {
   KelompokEntity,
   MenuId,
   PengajianCategory,
+  RawPresensiRow,
   RoleLevel,
   TingkatSambung,
 } from './types/jamaah';
 import {
   buildAccountCredentials,
-  SEED_DAERAH,
-  SEED_DESA,
-  SEED_KELOMPOK,
-  SEED_JAMAAH,
-  SEED_SESSIONS,
   localRepository,
 } from './services/storage';
-import { supabaseRepository } from './services/supabaseRepository';
 import {
+  readPresensiMetaMap,
+  readPresensiStatusMap,
+  supabaseRepository,
+} from './services/supabaseRepository';
+import {
+  buildSessionsFromPresensiRows,
   computeAttendanceAnalytics,
   computeDashboardStats,
   computeDesaComparisons,
@@ -73,12 +75,12 @@ export default function App() {
   });
   const activeRole = authSession?.role ?? null;
 
-  const [daerahList, setDaerahList] = useState<DaerahEntity[]>(SEED_DAERAH);
-  const [desaList, setDesaList] = useState<DesaEntity[]>(SEED_DESA);
-  const [kelompokList, setKelompokList] = useState<KelompokEntity[]>(SEED_KELOMPOK);
+  const [daerahList, setDaerahList] = useState<DaerahEntity[]>([]);
+  const [rawDesaList, setRawDesaList] = useState<DesaEntity[]>([]);
+  const [rawKelompokList, setRawKelompokList] = useState<KelompokEntity[]>([]);
 
-  const [activeDesaId, setActiveDesaId] = useState<string>('desa-01');
-  const [activeKelompokId, setActiveKelompokId] = useState<string>('klp-01');
+  const [activeDesaId, setActiveDesaId] = useState<string>('');
+  const [activeKelompokId, setActiveKelompokId] = useState<string>('');
 
   const [activeMenu, setActiveMenu] = useState<MenuId>('dashboard');
   const [masterJenjangFilter, setMasterJenjangFilter] = useState<
@@ -89,8 +91,9 @@ export default function App() {
     useState<string>('Semua');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const [jamaahList, setJamaahList] = useState<JamaahRecord[]>(SEED_JAMAAH);
-  const [sessions, setSessions] = useState<AttendanceSession[]>(SEED_SESSIONS);
+  const [rawJamaahList, setRawJamaahList] = useState<JamaahRecord[]>([]);
+  const [rawPresensiRows, setRawPresensiRows] = useState<RawPresensiRow[]>([]);
+  const [presensiVersion, setPresensiVersion] = useState(0);
   const [dapukanCatalog, setDapukanCatalog] = useState<DapukanCatalog>({
     internal: [...DEFAULT_DAPUKAN_INTERNAL],
     eksternal: [...DEFAULT_DAPUKAN_EKSTERNAL],
@@ -99,17 +102,69 @@ export default function App() {
   useEffect(() => {
     supabaseRepository.fetchDaerah().then(setDaerahList);
     supabaseRepository.fetchDesa().then((res) => {
-      setDesaList(res);
-      if (res.length > 0) setActiveDesaId(res[0].id);
+      setRawDesaList(res);
+      if (res.length > 0) setActiveDesaId((prev) => prev || res[0].id);
     });
     supabaseRepository.fetchKelompok().then((res) => {
-      setKelompokList(res);
-      if (res.length > 0) setActiveKelompokId(res[0].id);
+      setRawKelompokList(res);
+      if (res.length > 0) setActiveKelompokId((prev) => prev || res[0].id);
     });
-    supabaseRepository.fetchJamaah().then(setJamaahList);
-    supabaseRepository.fetchPresensi().then(setSessions);
+    supabaseRepository.fetchJamaah().then(setRawJamaahList);
+    supabaseRepository.fetchPresensiRows().then(setRawPresensiRows);
     supabaseRepository.fetchMasterDapukan().then(setDapukanCatalog);
   }, []);
+
+  const defaultDaerahId = daerahList[0]?.id || '00000000-0000-4000-a000-000000000001';
+
+  const desaList = useMemo(
+    () =>
+      rawDesaList.map((d) => ({
+        ...d,
+        daerah_id: d.daerah_id || defaultDaerahId,
+      })),
+    [rawDesaList, defaultDaerahId]
+  );
+
+  const kelompokList = useMemo(() => {
+    const desaMap = new Map(desaList.map((d) => [d.id, d]));
+    return rawKelompokList.map((k) => ({
+      ...k,
+      daerah_id: desaMap.get(k.desa_id)?.daerah_id || defaultDaerahId,
+    }));
+  }, [rawKelompokList, desaList, defaultDaerahId]);
+
+  const jamaahList = useMemo(() => {
+    const klpMap = new Map(kelompokList.map((k) => [k.id, k]));
+    return rawJamaahList.map((j) => {
+      const klp = klpMap.get(j.kelompok_id);
+      return {
+        ...j,
+        daerah_id: klp?.daerah_id || j.daerah_id || defaultDaerahId,
+        desa_id: klp?.desa_id || j.desa_id || '',
+        kelompok_kode: klp?.kode || j.kelompok_kode || '-',
+      };
+    });
+  }, [rawJamaahList, kelompokList, defaultDaerahId]);
+
+  const sessions = useMemo(
+    () =>
+      buildSessionsFromPresensiRows(rawPresensiRows, {
+        jamaahList,
+        kelompokList,
+        desaList,
+        defaultDaerahId,
+        statusMap: readPresensiStatusMap(),
+        metaMap: readPresensiMetaMap(),
+      }),
+    [
+      rawPresensiRows,
+      jamaahList,
+      kelompokList,
+      desaList,
+      defaultDaerahId,
+      presensiVersion,
+    ]
+  );
 
   const [isJamaahModalOpen, setIsJamaahModalOpen] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -151,7 +206,7 @@ export default function App() {
   const activeDaerah = useMemo(
     () =>
       daerahList[0] || {
-        id: 'daerah-01',
+        id: '00000000-0000-4000-a000-000000000001',
         kode: 'DRH-SBY',
         nama: 'Daerah Surabaya Utara',
         created_at: '',
@@ -383,7 +438,7 @@ export default function App() {
 
     await supabaseRepository.saveJamaah([recordToSave]);
     const updated = await supabaseRepository.fetchJamaah();
-    setJamaahList(updated);
+    setRawJamaahList(updated);
     setIsJamaahModalOpen(false);
     setEditingJamaah(null);
   };
@@ -391,7 +446,7 @@ export default function App() {
   const handleDeleteJamaah = async (id: string) => {
     await supabaseRepository.deleteJamaah(id);
     const updated = await supabaseRepository.fetchJamaah();
-    setJamaahList(updated);
+    setRawJamaahList(updated);
   };
 
   const handleAddCustomDapukan = (
@@ -544,32 +599,49 @@ export default function App() {
     }
 
     const fetchedJamaah = await supabaseRepository.fetchJamaah();
-    setJamaahList(fetchedJamaah);
+    setRawJamaahList(fetchedJamaah);
   };
 
   const handleSaveSession = async (payload: {
     tanggal: string;
     kategori: PengajianCategory;
     tingkat_sambung: TingkatSambung;
+    desa_id?: string;
+    kelompok_id?: string;
     target_jamaah_ids: string[];
     present_jamaah_ids: string[];
+    status_by_jamaah: Record<string, AttendanceStatus>;
     catatan: string;
   }) => {
     const now = new Date().toISOString();
-    const sessionDesaId =
+    const resolvedKlp =
+      payload.tingkat_sambung === 'Kelompok'
+        ? kelompokList.find(
+            (k) => k.id === (payload.kelompok_id || activeKelompok?.id)
+          ) || activeKelompok
+        : undefined;
+    const resolvedDesa =
       payload.tingkat_sambung === 'Daerah'
         ? undefined
         : payload.tingkat_sambung === 'Desa'
-        ? activeDesa?.id
-        : activeKelompok?.desa_id;
+        ? desaList.find((d) => d.id === (payload.desa_id || activeDesa?.id)) ||
+          activeDesa
+        : desaList.find(
+            (d) =>
+              d.id ===
+              (resolvedKlp?.desa_id || payload.desa_id || activeDesa?.id)
+          ) || activeDesa;
+
+    const sessionDesaId =
+      payload.tingkat_sambung === 'Daerah' ? undefined : resolvedDesa?.id;
     const sessionKelompokId =
-      payload.tingkat_sambung === 'Kelompok' ? activeKelompok?.id : undefined;
+      payload.tingkat_sambung === 'Kelompok' ? resolvedKlp?.id : undefined;
     const sessionKode =
       payload.tingkat_sambung === 'Daerah'
         ? activeDaerah.kode
         : payload.tingkat_sambung === 'Desa'
-        ? activeDesa?.kode || 'DS-MLT'
-        : activeKelompok?.kode || 'KLP-MLT-01';
+        ? resolvedDesa?.kode || 'DS-01'
+        : resolvedKlp?.kode || 'KLP-01';
 
     const existing = sessions.find((s) => {
       if (
@@ -588,15 +660,20 @@ export default function App() {
       return s.daerah_id === activeDaerah.id;
     });
 
+    const { desa_id: _d, kelompok_id: _k, ...sessionFields } = payload;
+
     const sessionToSave: AttendanceSession = existing
       ? {
           ...existing,
-          ...payload,
+          ...sessionFields,
+          desa_id: sessionDesaId,
+          kelompok_id: sessionKelompokId,
+          kelompok_kode: sessionKode,
           updated_at: now,
         }
       : {
           id: crypto.randomUUID(),
-          ...payload,
+          ...sessionFields,
           daerah_id: activeDaerah.id,
           desa_id: sessionDesaId,
           kelompok_id: sessionKelompokId,
@@ -606,8 +683,9 @@ export default function App() {
         };
 
     await supabaseRepository.savePresensi([sessionToSave]);
-    const fetchedSessions = await supabaseRepository.fetchPresensi();
-    setSessions(fetchedSessions);
+    const fetchedRows = await supabaseRepository.fetchPresensiRows();
+    setPresensiVersion((v) => v + 1);
+    setRawPresensiRows(fetchedRows);
   };
 
   // Desa & Kelompok CRUD Handlers
@@ -641,13 +719,13 @@ export default function App() {
 
     await supabaseRepository.saveKelompok([recordToSave]);
     const fetched = await supabaseRepository.fetchKelompok();
-    setKelompokList(fetched);
+    setRawKelompokList(fetched);
   };
 
   const handleDeleteKelompok = async (id: string) => {
     await supabaseRepository.deleteKelompok(id);
     const fetched = await supabaseRepository.fetchKelompok();
-    setKelompokList(fetched);
+    setRawKelompokList(fetched);
     if (activeKelompokId === id && fetched.length > 0) {
       setActiveKelompokId(fetched[0].id);
     }
@@ -682,13 +760,13 @@ export default function App() {
 
     await supabaseRepository.saveDesa([recordToSave]);
     const fetched = await supabaseRepository.fetchDesa();
-    setDesaList(fetched);
+    setRawDesaList(fetched);
   };
 
   const handleDeleteDesa = async (id: string) => {
     await supabaseRepository.deleteDesa(id);
     const fetched = await supabaseRepository.fetchDesa();
-    setDesaList(fetched);
+    setRawDesaList(fetched);
     if (activeDesaId === id && fetched.length > 0) {
       setActiveDesaId(fetched[0].id);
     }
@@ -787,6 +865,7 @@ export default function App() {
             activeDesaId={activeDesa?.id || ''}
             activeKelompokId={activeKelompok?.id || ''}
             onSaveSession={handleSaveSession}
+            onOpenLaporan={() => handleNavigate('laporan')}
           />
         )}
 
@@ -826,6 +905,7 @@ export default function App() {
             desaList={desaList}
             kelompokList={kelompokList}
             jamaahList={jamaahList}
+            sessions={sessions}
             accountCredentials={accountCredentials}
             onUpdateAccountCredential={handleUpdateAccountCredential}
             onSaveDesa={handleSaveDesa}
