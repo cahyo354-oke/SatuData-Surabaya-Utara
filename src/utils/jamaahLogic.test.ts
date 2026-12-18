@@ -459,7 +459,7 @@ test('computeAttendanceAnalytics produces valid metrics across roles', () => {
   assert.equal(daerahAnalytics.byTingkatSambung.length, 3);
   assert.equal(daerahAnalytics.groupRates.length, SEED_DESA.length);
 
-  const melatiUtaraMembers = SEED_JAMAAH.filter((j) => j.kelompok_id === 'klp-01');
+  const melatiUtaraMembers = SEED_JAMAAH.filter((j) => j.kelompok_id === '00000000-0000-4000-a000-000000000101');
   const klpAnalytics = computeAttendanceAnalytics(melatiUtaraMembers, SEED_SESSIONS, {
     activeRole: 'kelompok',
     desaList: SEED_DESA,
@@ -604,12 +604,12 @@ test('filterPengajianParticipants filters visible list by Gender and Wilayah cle
 
   const desaMelatiFemale = filterPengajianParticipants(dewasaSeed, {
     activeRole: 'daerah',
-    filterDesaId: 'desa-01',
+    filterDesaId: '00000000-0000-4000-a000-000000000011',
     filterGender: 'Perempuan',
   });
   assert.ok(
     desaMelatiFemale.every(
-      (j) => j.desa_id === 'desa-01' && j.jenis_kelamin === 'Perempuan'
+      (j) => j.desa_id === '00000000-0000-4000-a000-000000000011' && j.jenis_kelamin === 'Perempuan'
     )
   );
   assert.ok(desaMelatiFemale.length > 0);

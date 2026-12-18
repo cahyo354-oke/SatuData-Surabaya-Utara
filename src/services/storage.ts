@@ -25,7 +25,6 @@ const STORAGE_KEYS = {
   ACCOUNT_CREDENTIALS: 'satudata_account_credentials_v1',
   ACTIVE_DESA: 'sima_active_desa_id_v2',
   ACTIVE_KELOMPOK: 'sima_active_kelompok_id_v2',
-  // Legacy v1 keys for smooth migration
   LEGACY_JAMAAH_V1: 'sima_jamaah_records_v1',
   LEGACY_SESSIONS_V1: 'sima_attendance_sessions_v1',
 } as const;
@@ -53,7 +52,7 @@ export const ROLE_DEMO_CREDENTIALS: Record<
 
 export const SEED_DAERAH: DaerahEntity[] = [
   {
-    id: 'daerah-01',
+    id: '00000000-0000-4000-a000-000000000001',
     kode: 'DRH-SBY',
     nama: 'Daerah Surabaya Utara',
     created_at: '2026-01-01T08:00:00.000Z',
@@ -63,16 +62,16 @@ export const SEED_DAERAH: DaerahEntity[] = [
 
 export const SEED_DESA: DesaEntity[] = [
   {
-    id: 'desa-01',
-    daerah_id: 'daerah-01',
+    id: '00000000-0000-4000-a000-000000000011',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
     kode: 'DS-MLT',
     nama: 'Desa Melati',
     created_at: '2026-01-02T08:00:00.000Z',
     updated_at: '2026-01-02T08:00:00.000Z',
   },
   {
-    id: 'desa-02',
-    daerah_id: 'daerah-01',
+    id: '00000000-0000-4000-a000-000000000012',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
     kode: 'DS-MWR',
     nama: 'Desa Mawar',
     created_at: '2026-01-02T08:05:00.000Z',
@@ -82,36 +81,36 @@ export const SEED_DESA: DesaEntity[] = [
 
 export const SEED_KELOMPOK: KelompokEntity[] = [
   {
-    id: 'klp-01',
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
+    id: '00000000-0000-4000-a000-000000000101',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
     kode: 'KLP-MLT-01',
     nama: 'Melati Utara',
     created_at: '2026-01-03T08:00:00.000Z',
     updated_at: '2026-01-03T08:00:00.000Z',
   },
   {
-    id: 'klp-02',
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
+    id: '00000000-0000-4000-a000-000000000102',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
     kode: 'KLP-MLT-02',
     nama: 'Melati Selatan',
     created_at: '2026-01-03T08:05:00.000Z',
     updated_at: '2026-01-03T08:05:00.000Z',
   },
   {
-    id: 'klp-03',
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
+    id: '00000000-0000-4000-a000-000000000103',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
     kode: 'KLP-MWR-01',
     nama: 'Mawar Timur',
     created_at: '2026-01-03T08:10:00.000Z',
     updated_at: '2026-01-03T08:10:00.000Z',
   },
   {
-    id: 'klp-04',
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
+    id: '00000000-0000-4000-a000-000000000104',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
     kode: 'KLP-MWR-02',
     nama: 'Mawar Barat',
     created_at: '2026-01-03T08:15:00.000Z',
@@ -122,7 +121,7 @@ export const SEED_KELOMPOK: KelompokEntity[] = [
 export const SEED_JAMAAH: JamaahRecord[] = [
   // === KELOMPOK 1: Melati Utara (Desa Melati) ===
   {
-    id: 'jm-001',
+    id: '00000000-0000-4000-a000-000000001001',
     nij: 'MLT1-001',
     nama_lengkap: 'H. Ahmad Fauzi',
     jenis_kelamin: 'Laki-laki',
@@ -133,15 +132,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Kyai', 'Mubaligh'],
     dapukan_eksternal: ['Senkom'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-01-10T08:00:00.000Z',
     updated_at: '2026-01-10T08:00:00.000Z',
   },
   {
-    id: 'jm-002',
+    id: '00000000-0000-4000-a000-000000001002',
     nij: 'MLT1-002',
     nama_lengkap: 'Siti Aminah',
     jenis_kelamin: 'Perempuan',
@@ -152,15 +151,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Seksi'],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-01-10T08:05:00.000Z',
     updated_at: '2026-01-10T08:05:00.000Z',
   },
   {
-    id: 'jm-003',
+    id: '00000000-0000-4000-a000-000000001003',
     nij: 'MLT1-003',
     nama_lengkap: 'Muhammad Rizqi Ramadhan',
     jenis_kelamin: 'Laki-laki',
@@ -171,15 +170,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: [],
     dapukan_eksternal: ['Persinas'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-01-10T08:10:00.000Z',
     updated_at: '2026-01-10T08:10:00.000Z',
   },
   {
-    id: 'jm-004',
+    id: '00000000-0000-4000-a000-000000001004',
     nij: 'MLT1-004',
     nama_lengkap: 'Aisyah Zahra Putri',
     jenis_kelamin: 'Perempuan',
@@ -190,15 +189,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: [],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-01-10T08:15:00.000Z',
     updated_at: '2026-01-10T08:15:00.000Z',
   },
   {
-    id: 'jm-005',
+    id: '00000000-0000-4000-a000-000000001005',
     nij: 'MLT1-005',
     nama_lengkap: 'Budi Santoso',
     jenis_kelamin: 'Laki-laki',
@@ -209,15 +208,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Wakil Kyai', 'Tim'],
     dapukan_eksternal: ['Senkom'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-01-12T09:00:00.000Z',
     updated_at: '2026-01-12T09:00:00.000Z',
   },
   {
-    id: 'jm-006',
+    id: '00000000-0000-4000-a000-000000001006',
     nij: 'MLT1-006',
     nama_lengkap: 'Farhan Abdillah',
     jenis_kelamin: 'Laki-laki',
@@ -228,15 +227,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Penerobos'],
     dapukan_eksternal: ['Persinas', 'Forsgi'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-01-12T09:10:00.000Z',
     updated_at: '2026-01-12T09:10:00.000Z',
   },
   {
-    id: 'jm-007',
+    id: '00000000-0000-4000-a000-000000001007',
     nij: 'MLT1-007',
     nama_lengkap: 'Nadia Kusuma Wardani',
     jenis_kelamin: 'Perempuan',
@@ -247,15 +246,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: [],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-01-12T09:15:00.000Z',
     updated_at: '2026-01-12T09:15:00.000Z',
   },
   {
-    id: 'jm-008',
+    id: '00000000-0000-4000-a000-000000001008',
     nij: 'MLT1-008',
     nama_lengkap: 'Bagas Pratama',
     jenis_kelamin: 'Laki-laki',
@@ -266,15 +265,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Mubaligh', 'Tim'],
     dapukan_eksternal: ['Forsgi'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-01-15T10:00:00.000Z',
     updated_at: '2026-01-15T10:00:00.000Z',
   },
   {
-    id: 'jm-009',
+    id: '00000000-0000-4000-a000-000000001009',
     nij: 'MLT1-009',
     nama_lengkap: 'Salma Nur Hidayah',
     jenis_kelamin: 'Perempuan',
@@ -285,15 +284,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Seksi'],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-01-15T10:15:00.000Z',
     updated_at: '2026-01-15T10:15:00.000Z',
   },
   {
-    id: 'jm-010',
+    id: '00000000-0000-4000-a000-000000001010',
     nij: 'MLT1-010',
     nama_lengkap: 'Zayd Al-Fatih',
     jenis_kelamin: 'Laki-laki',
@@ -304,9 +303,9 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: [],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-02-01T07:30:00.000Z',
     updated_at: '2026-02-01T07:30:00.000Z',
@@ -314,7 +313,7 @@ export const SEED_JAMAAH: JamaahRecord[] = [
 
   // === KELOMPOK 2: Melati Selatan (Desa Melati) ===
   {
-    id: 'jm-011',
+    id: '00000000-0000-4000-a000-000000001011',
     nij: 'MLT2-001',
     nama_lengkap: 'H. Eko Wijaya',
     jenis_kelamin: 'Laki-laki',
@@ -325,15 +324,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Kyai', 'Tim'],
     dapukan_eksternal: ['Senkom'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-02',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000102',
     kelompok_kode: 'KLP-MLT-02',
     created_at: '2026-01-11T08:00:00.000Z',
     updated_at: '2026-01-11T08:00:00.000Z',
   },
   {
-    id: 'jm-012',
+    id: '00000000-0000-4000-a000-000000001012',
     nij: 'MLT2-002',
     nama_lengkap: 'Dewi Lestari',
     jenis_kelamin: 'Perempuan',
@@ -344,15 +343,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Seksi'],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-02',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000102',
     kelompok_kode: 'KLP-MLT-02',
     created_at: '2026-01-11T08:10:00.000Z',
     updated_at: '2026-01-11T08:10:00.000Z',
   },
   {
-    id: 'jm-013',
+    id: '00000000-0000-4000-a000-000000001013',
     nij: 'MLT2-003',
     nama_lengkap: 'Rafi Akbar Maulana',
     jenis_kelamin: 'Laki-laki',
@@ -363,15 +362,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Penerobos'],
     dapukan_eksternal: ['Forsgi'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-02',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000102',
     kelompok_kode: 'KLP-MLT-02',
     created_at: '2026-01-11T08:15:00.000Z',
     updated_at: '2026-01-11T08:15:00.000Z',
   },
   {
-    id: 'jm-014',
+    id: '00000000-0000-4000-a000-000000001014',
     nij: 'MLT2-004',
     nama_lengkap: 'Hana Safira',
     jenis_kelamin: 'Perempuan',
@@ -382,15 +381,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Mubaligh'],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-02',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000102',
     kelompok_kode: 'KLP-MLT-02',
     created_at: '2026-01-14T09:00:00.000Z',
     updated_at: '2026-01-14T09:00:00.000Z',
   },
   {
-    id: 'jm-015',
+    id: '00000000-0000-4000-a000-000000001015',
     nij: 'MLT2-005',
     nama_lengkap: 'Bilal Hakim',
     jenis_kelamin: 'Laki-laki',
@@ -401,9 +400,9 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: [],
     dapukan_eksternal: ['Persinas'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-02',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000102',
     kelompok_kode: 'KLP-MLT-02',
     created_at: '2026-01-14T09:20:00.000Z',
     updated_at: '2026-01-14T09:20:00.000Z',
@@ -411,7 +410,7 @@ export const SEED_JAMAAH: JamaahRecord[] = [
 
   // === KELOMPOK 3: Mawar Timur (Desa Mawar) ===
   {
-    id: 'jm-016',
+    id: '00000000-0000-4000-a000-000000001016',
     nij: 'MWR1-001',
     nama_lengkap: 'H. Joko Susilo',
     jenis_kelamin: 'Laki-laki',
@@ -422,15 +421,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Kyai', 'Wakil Kyai'],
     dapukan_eksternal: ['Senkom'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-03',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000103',
     kelompok_kode: 'KLP-MWR-01',
     created_at: '2026-01-16T08:00:00.000Z',
     updated_at: '2026-01-16T08:00:00.000Z',
   },
   {
-    id: 'jm-017',
+    id: '00000000-0000-4000-a000-000000001017',
     nij: 'MWR1-002',
     nama_lengkap: 'Ratna Sari',
     jenis_kelamin: 'Perempuan',
@@ -441,15 +440,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Seksi'],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-03',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000103',
     kelompok_kode: 'KLP-MWR-01',
     created_at: '2026-01-16T08:10:00.000Z',
     updated_at: '2026-01-16T08:10:00.000Z',
   },
   {
-    id: 'jm-018',
+    id: '00000000-0000-4000-a000-000000001018',
     nij: 'MWR1-003',
     nama_lengkap: 'Ilham Saputra',
     jenis_kelamin: 'Laki-laki',
@@ -460,15 +459,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Tim'],
     dapukan_eksternal: ['Persinas'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-03',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000103',
     kelompok_kode: 'KLP-MWR-01',
     created_at: '2026-01-16T08:15:00.000Z',
     updated_at: '2026-01-16T08:15:00.000Z',
   },
   {
-    id: 'jm-019',
+    id: '00000000-0000-4000-a000-000000001019',
     nij: 'MWR1-004',
     nama_lengkap: 'Zahra Khairunnisa',
     jenis_kelamin: 'Perempuan',
@@ -479,15 +478,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: [],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-03',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000103',
     kelompok_kode: 'KLP-MWR-01',
     created_at: '2026-01-16T08:20:00.000Z',
     updated_at: '2026-01-16T08:20:00.000Z',
   },
   {
-    id: 'jm-020',
+    id: '00000000-0000-4000-a000-000000001020',
     nij: 'MWR1-005',
     nama_lengkap: 'Umar Al-Farizi',
     jenis_kelamin: 'Laki-laki',
@@ -498,9 +497,9 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: [],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-03',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000103',
     kelompok_kode: 'KLP-MWR-01',
     created_at: '2026-01-18T09:00:00.000Z',
     updated_at: '2026-01-18T09:00:00.000Z',
@@ -508,7 +507,7 @@ export const SEED_JAMAAH: JamaahRecord[] = [
 
   // === KELOMPOK 4: Mawar Barat (Desa Mawar) ===
   {
-    id: 'jm-021',
+    id: '00000000-0000-4000-a000-000000001021',
     nij: 'MWR2-001',
     nama_lengkap: 'Arif Rahman Hakim',
     jenis_kelamin: 'Laki-laki',
@@ -519,15 +518,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Mubaligh', 'Tim'],
     dapukan_eksternal: ['Senkom', 'Forsgi'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-04',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000104',
     kelompok_kode: 'KLP-MWR-02',
     created_at: '2026-01-20T08:00:00.000Z',
     updated_at: '2026-01-20T08:00:00.000Z',
   },
   {
-    id: 'jm-022',
+    id: '00000000-0000-4000-a000-000000001022',
     nij: 'MWR2-002',
     nama_lengkap: 'Nisaul Karimah',
     jenis_kelamin: 'Perempuan',
@@ -538,15 +537,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Seksi'],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-04',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000104',
     kelompok_kode: 'KLP-MWR-02',
     created_at: '2026-01-20T08:10:00.000Z',
     updated_at: '2026-01-20T08:10:00.000Z',
   },
   {
-    id: 'jm-023',
+    id: '00000000-0000-4000-a000-000000001023',
     nij: 'MWR2-003',
     nama_lengkap: 'Dimas Aditya Putra',
     jenis_kelamin: 'Laki-laki',
@@ -557,15 +556,15 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: ['Penerobos'],
     dapukan_eksternal: ['Forsgi'],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-04',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000104',
     kelompok_kode: 'KLP-MWR-02',
     created_at: '2026-01-21T08:00:00.000Z',
     updated_at: '2026-01-21T08:00:00.000Z',
   },
   {
-    id: 'jm-024',
+    id: '00000000-0000-4000-a000-000000001024',
     nij: 'MWR2-004',
     nama_lengkap: 'Khalisa Azzahra',
     jenis_kelamin: 'Perempuan',
@@ -576,9 +575,9 @@ export const SEED_JAMAAH: JamaahRecord[] = [
     is_manual_jenjang: false,
     dapukan_internal: [],
     dapukan_eksternal: [],
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-04',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000104',
     kelompok_kode: 'KLP-MWR-02',
     created_at: '2026-01-21T08:20:00.000Z',
     updated_at: '2026-01-21T08:20:00.000Z',
@@ -587,74 +586,114 @@ export const SEED_JAMAAH: JamaahRecord[] = [
 
 export const SEED_SESSIONS: AttendanceSession[] = [
   {
-    id: 'ses-001',
+    id: '00000000-0000-4000-a000-000000003001',
     tanggal: '2026-12-06',
     kategori: 'Dewasa',
     tingkat_sambung: 'Kelompok',
-    target_jamaah_ids: ['jm-001', 'jm-002', 'jm-005'],
-    present_jamaah_ids: ['jm-001', 'jm-002', 'jm-005'],
+    target_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001001',
+      '00000000-0000-4000-a000-000000001002',
+      '00000000-0000-4000-a000-000000001005',
+    ],
+    present_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001001',
+      '00000000-0000-4000-a000-000000001002',
+      '00000000-0000-4000-a000-000000001005',
+    ],
     catatan: 'Pengajian rutin Minggu pagi Melati Utara',
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-12-06T09:00:00.000Z',
     updated_at: '2026-12-06T09:00:00.000Z',
   },
   {
-    id: 'ses-002',
+    id: '00000000-0000-4000-a000-000000003002',
     tanggal: '2026-12-13',
     kategori: 'Dewasa',
     tingkat_sambung: 'Desa',
-    target_jamaah_ids: ['jm-001', 'jm-002', 'jm-005', 'jm-011', 'jm-012'],
-    present_jamaah_ids: ['jm-001', 'jm-005', 'jm-011', 'jm-012'],
+    target_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001001',
+      '00000000-0000-4000-a000-000000001002',
+      '00000000-0000-4000-a000-000000001005',
+      '00000000-0000-4000-a000-000000001011',
+      '00000000-0000-4000-a000-000000001012',
+    ],
+    present_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001001',
+      '00000000-0000-4000-a000-000000001005',
+      '00000000-0000-4000-a000-000000001011',
+      '00000000-0000-4000-a000-000000001012',
+    ],
     catatan: 'Pengajian gabungan Desa Melati',
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
     kelompok_id: undefined,
     kelompok_kode: 'DS-MLT',
     created_at: '2026-12-13T10:30:00.000Z',
     updated_at: '2026-12-13T10:30:00.000Z',
   },
   {
-    id: 'ses-003',
+    id: '00000000-0000-4000-a000-000000003003',
     tanggal: '2026-12-14',
     kategori: 'Remaja',
     tingkat_sambung: 'Kelompok',
-    target_jamaah_ids: ['jm-006', 'jm-009'],
-    present_jamaah_ids: ['jm-006', 'jm-009'],
+    target_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001006',
+      '00000000-0000-4000-a000-000000001009',
+    ],
+    present_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001006',
+      '00000000-0000-4000-a000-000000001009',
+    ],
     catatan: 'Pembinaan muda-mudi Melati Utara',
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-01',
-    kelompok_id: 'klp-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000011',
+    kelompok_id: '00000000-0000-4000-a000-000000000101',
     kelompok_kode: 'KLP-MLT-01',
     created_at: '2026-12-14T20:00:00.000Z',
     updated_at: '2026-12-14T20:00:00.000Z',
   },
   {
-    id: 'ses-004',
+    id: '00000000-0000-4000-a000-000000003004',
     tanggal: '2026-12-15',
     kategori: 'Dewasa',
     tingkat_sambung: 'Kelompok',
-    target_jamaah_ids: ['jm-016', 'jm-017'],
-    present_jamaah_ids: ['jm-016', 'jm-017'],
+    target_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001016',
+      '00000000-0000-4000-a000-000000001017',
+    ],
+    present_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001016',
+      '00000000-0000-4000-a000-000000001017',
+    ],
     catatan: 'Pengajian rutin Mawar Timur',
-    daerah_id: 'daerah-01',
-    desa_id: 'desa-02',
-    kelompok_id: 'klp-03',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
+    desa_id: '00000000-0000-4000-a000-000000000012',
+    kelompok_id: '00000000-0000-4000-a000-000000000103',
     kelompok_kode: 'KLP-MWR-01',
     created_at: '2026-12-15T19:30:00.000Z',
     updated_at: '2026-12-15T19:30:00.000Z',
   },
   {
-    id: 'ses-005',
+    id: '00000000-0000-4000-a000-000000003005',
     tanggal: '2026-12-16',
     kategori: 'Remaja',
     tingkat_sambung: 'Daerah',
-    target_jamaah_ids: ['jm-006', 'jm-009', 'jm-013', 'jm-018'],
-    present_jamaah_ids: ['jm-006', 'jm-009', 'jm-013'],
+    target_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001006',
+      '00000000-0000-4000-a000-000000001009',
+      '00000000-0000-4000-a000-000000001013',
+      '00000000-0000-4000-a000-000000001018',
+    ],
+    present_jamaah_ids: [
+      '00000000-0000-4000-a000-000000001006',
+      '00000000-0000-4000-a000-000000001009',
+      '00000000-0000-4000-a000-000000001013',
+    ],
     catatan: 'Sambung Muda-Mudi se-Daerah Surabaya Utara',
-    daerah_id: 'daerah-01',
+    daerah_id: '00000000-0000-4000-a000-000000000001',
     desa_id: undefined,
     kelompok_id: undefined,
     kelompok_kode: 'DRH-SBY',
@@ -677,7 +716,7 @@ function safeWriteJson<T>(key: string, value: T): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Abaikan jika kuota penyimpanan browser penuh
+    // Abaikan jika kuota penuh
   }
 }
 
@@ -701,209 +740,34 @@ function normalizeGender(rawGender?: string, name?: string): Gender {
   return 'Laki-laki';
 }
 
-/**
- * Repository interface designed for easy swap to Supabase client later
- */
 export const localRepository = {
   loadDaerah(): DaerahEntity[] {
-    const existing = window.localStorage.getItem(STORAGE_KEYS.DAERAH);
-    if (!existing) {
-      safeWriteJson(STORAGE_KEYS.DAERAH, SEED_DAERAH);
-      return SEED_DAERAH;
-    }
-    const parsed = safeReadJson<DaerahEntity[]>(STORAGE_KEYS.DAERAH, SEED_DAERAH);
-    let changed = false;
-    const migrated = parsed.map((d) => {
-      if (d.nama.trim() === 'Daerah Surabaya Timur') {
-        changed = true;
-        return { ...d, nama: 'Daerah Surabaya Utara' };
-      }
-      return d;
-    });
-    if (changed) {
-      safeWriteJson(STORAGE_KEYS.DAERAH, migrated);
-    }
-    return migrated;
+    return SEED_DAERAH;
   },
-
-  saveDaerah(records: DaerahEntity[]): void {
-    safeWriteJson(STORAGE_KEYS.DAERAH, records);
-  },
-
+  saveDaerah(): void {},
   loadDesa(): DesaEntity[] {
-    const existing = window.localStorage.getItem(STORAGE_KEYS.DESA);
-    if (!existing) {
-      safeWriteJson(STORAGE_KEYS.DESA, SEED_DESA);
-      return SEED_DESA;
-    }
-    return safeReadJson<DesaEntity[]>(STORAGE_KEYS.DESA, SEED_DESA);
+    return SEED_DESA;
   },
-
-  saveDesa(records: DesaEntity[]): void {
-    safeWriteJson(STORAGE_KEYS.DESA, records);
-  },
-
+  saveDesa(): void {},
   loadKelompok(): KelompokEntity[] {
-    const existing = window.localStorage.getItem(STORAGE_KEYS.KELOMPOK);
-    if (!existing) {
-      safeWriteJson(STORAGE_KEYS.KELOMPOK, SEED_KELOMPOK);
-      return SEED_KELOMPOK;
-    }
-    return safeReadJson<KelompokEntity[]>(STORAGE_KEYS.KELOMPOK, SEED_KELOMPOK);
+    return SEED_KELOMPOK;
   },
-
-  saveKelompok(records: KelompokEntity[]): void {
-    safeWriteJson(STORAGE_KEYS.KELOMPOK, records);
+  saveKelompok(): void {},
+  loadJamaah(): JamaahRecord[] {
+    return SEED_JAMAAH;
   },
-
-  loadJamaah(kelompokList: KelompokEntity[] = SEED_KELOMPOK): JamaahRecord[] {
-    const existingV2 = window.localStorage.getItem(STORAGE_KEYS.JAMAAH);
-    if (!existingV2) {
-      // Migrasi data kustom user dari v1 (bila ada) + gabungkan seed multi-kelompok v2
-      const legacyV1Raw = window.localStorage.getItem(STORAGE_KEYS.LEGACY_JAMAAH_V1);
-      let initial = [...SEED_JAMAAH];
-      if (legacyV1Raw) {
-        try {
-          const legacyRecords = JSON.parse(legacyV1Raw) as Partial<JamaahRecord>[];
-          const seedIds = new Set(SEED_JAMAAH.map((s) => s.id));
-          const customLegacy = legacyRecords
-            .filter((r) => r.id && !seedIds.has(r.id))
-            .map((r) => ({
-              ...(r as JamaahRecord),
-              jenis_kelamin: normalizeGender(r.jenis_kelamin, r.nama_lengkap),
-              daerah_id: r.daerah_id || 'daerah-01',
-              desa_id: r.desa_id || 'desa-01',
-              kelompok_id: r.kelompok_id || 'klp-01',
-              kelompok_kode: r.kelompok_kode || 'KLP-MLT-01',
-            }));
-          if (customLegacy.length > 0) {
-            initial = [...customLegacy, ...SEED_JAMAAH];
-          }
-        } catch {
-          // Abaikan error parse legacy
-        }
-      }
-      safeWriteJson(STORAGE_KEYS.JAMAAH, initial);
-      return initial;
-    }
-
-    const parsed = safeReadJson<JamaahRecord[]>(STORAGE_KEYS.JAMAAH, SEED_JAMAAH);
-    const byKode = new Map(kelompokList.map((k) => [k.kode, k]));
-    const byId = new Map(kelompokList.map((k) => [k.id, k]));
-
-    return parsed.map((item) => {
-      const resolvedKlp =
-        byId.get(item.kelompok_id) ||
-        byKode.get(item.kelompok_kode) ||
-        kelompokList[0] ||
-        SEED_KELOMPOK[0];
-      return {
-        ...item,
-        jenis_kelamin: normalizeGender(item.jenis_kelamin, item.nama_lengkap),
-        daerah_id: item.daerah_id || resolvedKlp.daerah_id,
-        desa_id: item.desa_id || resolvedKlp.desa_id,
-        kelompok_id: item.kelompok_id || resolvedKlp.id,
-        kelompok_kode: item.kelompok_kode || resolvedKlp.kode,
-      };
-    });
-  },
-
-  saveJamaah(records: JamaahRecord[]): void {
-    safeWriteJson(STORAGE_KEYS.JAMAAH, records);
-  },
-
+  saveJamaah(): void {},
   loadSessions(): AttendanceSession[] {
-    const existingV2 = window.localStorage.getItem(STORAGE_KEYS.SESSIONS);
-    if (!existingV2) {
-      const legacyRaw = window.localStorage.getItem(STORAGE_KEYS.LEGACY_SESSIONS_V1);
-      let initial = [...SEED_SESSIONS];
-      if (legacyRaw) {
-        try {
-          const legacySessions = JSON.parse(legacyRaw) as Partial<AttendanceSession>[];
-          const seedIds = new Set(SEED_SESSIONS.map((s) => s.id));
-          const customLegacy = legacySessions
-            .filter((s) => s.id && !seedIds.has(s.id))
-            .map((s) => ({
-              ...(s as AttendanceSession),
-              daerah_id: s.daerah_id || 'daerah-01',
-              desa_id: s.tingkat_sambung === 'Daerah' ? undefined : s.desa_id || 'desa-01',
-              kelompok_id:
-                s.tingkat_sambung === 'Kelompok'
-                  ? s.kelompok_id || 'klp-01'
-                  : undefined,
-              kelompok_kode: s.kelompok_kode || 'KLP-MLT-01',
-            }));
-          if (customLegacy.length > 0) {
-            initial = [...customLegacy, ...SEED_SESSIONS];
-          }
-        } catch {
-          // Abaikan
-        }
-      }
-      safeWriteJson(STORAGE_KEYS.SESSIONS, initial);
-      return initial;
-    }
-
-    const parsed = safeReadJson<AttendanceSession[]>(
-      STORAGE_KEYS.SESSIONS,
-      SEED_SESSIONS
-    );
-    let changed = false;
-    const migrated = parsed.map((s) => {
-      let nextCatatan = s.catatan;
-      if (nextCatatan && nextCatatan.includes('Daerah Surabaya Timur')) {
-        nextCatatan = nextCatatan.replace(
-          /Daerah Surabaya Timur/g,
-          'Daerah Surabaya Utara'
-        );
-        changed = true;
-      }
-      return {
-        ...s,
-        catatan: nextCatatan,
-        daerah_id: s.daerah_id || 'daerah-01',
-        desa_id:
-          s.tingkat_sambung === 'Daerah' ? undefined : s.desa_id || 'desa-01',
-        kelompok_id:
-          s.tingkat_sambung === 'Kelompok'
-            ? s.kelompok_id || 'klp-01'
-            : s.kelompok_id,
-      };
-    });
-    if (changed) {
-      safeWriteJson(STORAGE_KEYS.SESSIONS, migrated);
-    }
-    return migrated;
+    return SEED_SESSIONS;
   },
-
-  saveSessions(sessions: AttendanceSession[]): void {
-    safeWriteJson(STORAGE_KEYS.SESSIONS, sessions);
-  },
-
+  saveSessions(): void {},
   loadDapukan(): DapukanCatalog {
-    const fallback: DapukanCatalog = {
+    return {
       internal: [...DEFAULT_DAPUKAN_INTERNAL],
       eksternal: [...DEFAULT_DAPUKAN_EKSTERNAL],
     };
-    const existing = window.localStorage.getItem(STORAGE_KEYS.DAPUKAN);
-    if (!existing) {
-      safeWriteJson(STORAGE_KEYS.DAPUKAN, fallback);
-      return fallback;
-    }
-    const parsed = safeReadJson<DapukanCatalog>(STORAGE_KEYS.DAPUKAN, fallback);
-    return {
-      internal: Array.isArray(parsed.internal)
-        ? parsed.internal
-        : [...DEFAULT_DAPUKAN_INTERNAL],
-      eksternal: Array.isArray(parsed.eksternal)
-        ? parsed.eksternal
-        : [...DEFAULT_DAPUKAN_EKSTERNAL],
-    };
   },
-
-  saveDapukan(catalog: DapukanCatalog): void {
-    safeWriteJson(STORAGE_KEYS.DAPUKAN, catalog);
-  },
+  saveDapukan(): void {},
 
   loadRole(): RoleLevel | null {
     try {
@@ -925,18 +789,12 @@ export const localRepository = {
         window.localStorage.setItem(STORAGE_KEYS.ROLE, role);
       }
     } catch {
-      // Abaikan
+      // ignore
     }
   },
 
   loadActiveDesaId(desaList: DesaEntity[]): string {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEYS.ACTIVE_DESA);
-      if (raw && desaList.some((d) => d.id === raw)) return raw;
-    } catch {
-      // ignore
-    }
-    return desaList[0]?.id || 'desa-01';
+    return desaList[0]?.id || '00000000-0000-4000-a000-000000000011';
   },
 
   saveActiveDesaId(desaId: string): void {
@@ -948,13 +806,7 @@ export const localRepository = {
   },
 
   loadActiveKelompokId(kelompokList: KelompokEntity[]): string {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEYS.ACTIVE_KELOMPOK);
-      if (raw && kelompokList.some((k) => k.id === raw)) return raw;
-    } catch {
-      // ignore
-    }
-    return kelompokList[0]?.id || 'klp-01';
+    return kelompokList[0]?.id || '00000000-0000-4000-a000-000000000101';
   },
 
   saveActiveKelompokId(kelompokId: string): void {
@@ -978,14 +830,6 @@ export const localRepository = {
         typeof parsed.username === 'string' &&
         parsed.username.length > 0
       ) {
-        if (parsed.displayName === 'Daerah Surabaya Timur') {
-          const updatedSession: AuthSession = {
-            ...parsed,
-            displayName: 'Daerah Surabaya Utara',
-          };
-          safeWriteJson(STORAGE_KEYS.AUTH_SESSION, updatedSession);
-          return updatedSession;
-        }
         return parsed;
       }
       return null;
@@ -1092,7 +936,6 @@ export function buildAccountCredentials(params: {
 
   const accounts: RoleAccountCredential[] = [];
 
-  // 1 Daerah (or all in daerahList)
   daerahList.forEach((drh, idx) => {
     const id = `daerah:${drh.id}`;
     const override = overrides[id];
@@ -1117,7 +960,6 @@ export function buildAccountCredentials(params: {
     });
   });
 
-  // 5 Desa (or all in desaList)
   desaList.forEach((desa, idx) => {
     const id = `desa:${desa.id}`;
     const override = overrides[id];
@@ -1141,7 +983,6 @@ export function buildAccountCredentials(params: {
     });
   });
 
-  // 18 Kelompok (or all in kelompokList)
   kelompokList.forEach((klp, idx) => {
     const id = `kelompok:${klp.id}`;
     const override = overrides[id];

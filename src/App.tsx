@@ -395,7 +395,7 @@ export default function App() {
     } else {
       const newRecord: JamaahRecord = {
         ...data,
-        id: `jm-${Date.now()}`,
+        id: crypto.randomUUID(),
         daerah_id: resolvedDaerahId,
         desa_id: resolvedDesaId,
         kelompok_id: resolvedKelompokId,
@@ -533,10 +533,10 @@ export default function App() {
 
       const newRecord: JamaahRecord = {
         ...cand,
-        id: `jm-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        id: crypto.randomUUID(),
         daerah_id: resolvedKlp?.daerah_id || activeDaerah.id,
-        desa_id: resolvedKlp?.desa_id || activeDesa?.id || 'desa-01',
-        kelompok_id: resolvedKlp?.id || 'klp-01',
+        desa_id: resolvedKlp?.desa_id || activeDesa?.id || '00000000-0000-4000-a000-000000000011',
+        kelompok_id: resolvedKlp?.id || '00000000-0000-4000-a000-000000000101',
         kelompok_kode: resolvedKlp?.kode || 'KLP-MLT-01',
         created_at: now,
         updated_at: now,
@@ -607,7 +607,7 @@ export default function App() {
       }
 
       const created: AttendanceSession = {
-        id: `ses-${Date.now()}`,
+        id: crypto.randomUUID(),
         ...payload,
         daerah_id: activeDaerah.id,
         desa_id: sessionDesaId,
@@ -647,7 +647,7 @@ export default function App() {
       );
     } else {
       const created: KelompokEntity = {
-        id: `klp-${Date.now()}`,
+        id: crypto.randomUUID(),
         daerah_id: activeDaerah.id,
         desa_id: data.desa_id,
         kode: data.kode,
@@ -683,7 +683,7 @@ export default function App() {
       );
     } else {
       const created: DesaEntity = {
-        id: `desa-${Date.now()}`,
+        id: crypto.randomUUID(),
         daerah_id: activeDaerah.id,
         kode: data.kode,
         nama: data.nama,

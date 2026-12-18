@@ -51,7 +51,7 @@ export const supabaseRepository = {
       }
       return data.map((row: any, idx: number) => ({
         id: row.id,
-        daerah_id: row.daerah_id || 'daerah-01',
+        daerah_id: row.daerah_id || '00000000-0000-4000-a000-000000000001',
         kode: `DS-0${idx + 1}`,
         nama: row.nama || 'Desa',
         created_at: row.created_at || new Date().toISOString(),
@@ -92,8 +92,8 @@ export const supabaseRepository = {
       }
       return data.map((row: any, idx: number) => ({
         id: row.id,
-        daerah_id: 'daerah-01',
-        desa_id: row.desa_id || 'desa-01',
+        daerah_id: '00000000-0000-4000-a000-000000000001',
+        desa_id: row.desa_id || '00000000-0000-4000-a000-000000000011',
         kode: `KLP-0${idx + 1}`,
         nama: row.nama || 'Kelompok',
         created_at: row.created_at || new Date().toISOString(),
@@ -144,9 +144,9 @@ export const supabaseRepository = {
         is_manual_jenjang: false,
         dapukan_internal: Array.isArray(row.dapukan_internal) ? row.dapukan_internal : [],
         dapukan_eksternal: Array.isArray(row.dapukan_eksternal) ? row.dapukan_eksternal : [],
-        daerah_id: 'daerah-01',
-        desa_id: 'desa-01',
-        kelompok_id: row.kelompok_id || 'klp-01',
+        daerah_id: '00000000-0000-4000-a000-000000000001',
+        desa_id: '00000000-0000-4000-a000-000000000011',
+        kelompok_id: row.kelompok_id || '00000000-0000-4000-a000-000000000101',
         kelompok_kode: 'KLP-01',
         created_at: row.created_at || new Date().toISOString(),
         updated_at: row.created_at || new Date().toISOString(),
@@ -216,11 +216,19 @@ export const supabaseRepository = {
   async saveMasterDapukan(catalog: DapukanCatalog): Promise<void> {
     try {
       const rows: any[] = [];
-      catalog.internal.forEach((nama) => {
-        rows.push({ id: `int-${nama}`, jenis: 'internal', nama });
+      catalog.internal.forEach((nama, idx) => {
+        rows.push({
+          id: `00000000-0000-4000-a000-${String(idx + 1).padStart(12, '0')}`,
+          jenis: 'internal',
+          nama,
+        });
       });
-      catalog.eksternal.forEach((nama) => {
-        rows.push({ id: `ext-${nama}`, jenis: 'eksternal', nama });
+      catalog.eksternal.forEach((nama, idx) => {
+        rows.push({
+          id: `00000000-0001-4000-a000-${String(idx + 1).padStart(12, '0')}`,
+          jenis: 'eksternal',
+          nama,
+        });
       });
       await supabase.from('master_dapukan').upsert(rows, { onConflict: 'id' });
     } catch (err) {
@@ -249,21 +257,23 @@ export const supabaseRepository = {
           });
         }
         const sess = sessionMap.get(key)!;
-        sess.target_ids.push(row.jamaah_id);
-        if (row.hadir) {
+        if (row.jamaah_id && !sess.target_ids.includes(row.jamaah_id)) {
+          sess.target_ids.push(row.jamaah_id);
+        }
+        if (row.hadir && row.jamaah_id && !sess.present_ids.includes(row.jamaah_id)) {
           sess.present_ids.push(row.jamaah_id);
         }
       });
 
       const sessions: AttendanceSession[] = Array.from(sessionMap.entries()).map(([, sess], idx) => ({
-        id: `ses-db-${idx}`,
+        id: `00000000-0000-4000-a000-${String(idx + 1).padStart(12, '0')}`,
         tanggal: sess.tanggal,
         kategori: sess.jenjang,
         tingkat_sambung: sess.tingkat_sambung,
         target_jamaah_ids: sess.target_ids,
         present_jamaah_ids: sess.present_ids,
         catatan: `Sambung ${sess.tingkat_sambung} ${sess.jenjang}`,
-        daerah_id: 'daerah-01',
+        daerah_id: '00000000-0000-4000-a000-000000000001',
         kelompok_kode: 'DRH-SBY',
         created_at: sess.created_at,
         updated_at: sess.created_at,
@@ -278,14 +288,14 @@ export const supabaseRepository = {
   async savePresensi(sessions: AttendanceSession[]): Promise<void> {
     try {
       const rows: any[] = [];
-      sessions.forEach((sess) => {
+      sessions.forEach((sess, sIdx) => {
         const targetSet = new Set(sess.target_jamaah_ids);
         const presentSet = new Set(sess.present_jamaah_ids);
         const allIds = Array.from(new Set([...targetSet, ...presentSet]));
 
-        allIds.forEach((jamaahId) => {
+        allIds.forEach((jamaahId, jIdx) => {
           rows.push({
-            id: `${sess.id}-${jamaahId}`,
+            id: `00000000-0000-4000-a000-${String(sIdx * 100 + jIdx + 1).padStart(12, '0')}`,
             tanggal: sess.tanggal,
             jenjang: sess.kategori,
             tingkat_sambung: sess.tingkat_sambung,
@@ -306,7 +316,7 @@ export const supabaseRepository = {
 
   async deletePresensi(id: string): Promise<void> {
     try {
-      await supabase.from('presensi').delete().like('id', `${id}%`);
+      await supabase.from('presensi').delete().eq('id', id);
     } catch (err) {
       console.error('Error deleting presensi from Supabase:', err);
     }
