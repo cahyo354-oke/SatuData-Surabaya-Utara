@@ -1,0 +1,6 @@
+{
+  "name": "SIMA Jama'ah — Manajemen Data & Presensi Pengajian",
+  "description": "Aplikasi manajemen data jama'ah, pengelompokan jenjang usia, pencatatan presensi pengajian, dan laporan rekapitulasi kehadiran tingkat Kelompok, Desa, dan Daerah.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
