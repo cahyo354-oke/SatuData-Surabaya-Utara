@@ -18,7 +18,13 @@ export const supabaseRepository = {
       if (error || !data || data.length === 0) {
         return SEED_DAERAH;
       }
-      return data as DaerahEntity[];
+      return data.map((row: any) => ({
+        id: row.id,
+        kode: 'DRH-SBY',
+        nama: row.nama || 'Daerah Surabaya Utara',
+        created_at: row.created_at || new Date().toISOString(),
+        updated_at: row.created_at || new Date().toISOString(),
+      }));
     } catch {
       return SEED_DAERAH;
     }
@@ -26,7 +32,12 @@ export const supabaseRepository = {
 
   async saveDaerah(records: DaerahEntity[]): Promise<void> {
     try {
-      await supabase.from('daerah').upsert(records, { onConflict: 'id' });
+      const dbRows = records.map((r) => ({
+        id: r.id,
+        nama: r.nama,
+        created_at: r.created_at || new Date().toISOString(),
+      }));
+      await supabase.from('daerah').upsert(dbRows, { onConflict: 'id' });
     } catch (err) {
       console.error('Error saving daerah to Supabase:', err);
     }
@@ -38,7 +49,14 @@ export const supabaseRepository = {
       if (error || !data || data.length === 0) {
         return SEED_DESA;
       }
-      return data as DesaEntity[];
+      return data.map((row: any, idx: number) => ({
+        id: row.id,
+        daerah_id: row.daerah_id || 'daerah-01',
+        kode: `DS-0${idx + 1}`,
+        nama: row.nama || 'Desa',
+        created_at: row.created_at || new Date().toISOString(),
+        updated_at: row.created_at || new Date().toISOString(),
+      }));
     } catch {
       return SEED_DESA;
     }
@@ -46,7 +64,13 @@ export const supabaseRepository = {
 
   async saveDesa(records: DesaEntity[]): Promise<void> {
     try {
-      await supabase.from('desa').upsert(records, { onConflict: 'id' });
+      const dbRows = records.map((r) => ({
+        id: r.id,
+        daerah_id: r.daerah_id,
+        nama: r.nama,
+        created_at: r.created_at || new Date().toISOString(),
+      }));
+      await supabase.from('desa').upsert(dbRows, { onConflict: 'id' });
     } catch (err) {
       console.error('Error saving desa to Supabase:', err);
     }
@@ -66,7 +90,15 @@ export const supabaseRepository = {
       if (error || !data || data.length === 0) {
         return SEED_KELOMPOK;
       }
-      return data as KelompokEntity[];
+      return data.map((row: any, idx: number) => ({
+        id: row.id,
+        daerah_id: 'daerah-01',
+        desa_id: row.desa_id || 'desa-01',
+        kode: `KLP-0${idx + 1}`,
+        nama: row.nama || 'Kelompok',
+        created_at: row.created_at || new Date().toISOString(),
+        updated_at: row.created_at || new Date().toISOString(),
+      }));
     } catch {
       return SEED_KELOMPOK;
     }
@@ -74,7 +106,13 @@ export const supabaseRepository = {
 
   async saveKelompok(records: KelompokEntity[]): Promise<void> {
     try {
-      await supabase.from('kelompok').upsert(records, { onConflict: 'id' });
+      const dbRows = records.map((r) => ({
+        id: r.id,
+        desa_id: r.desa_id,
+        nama: r.nama,
+        created_at: r.created_at || new Date().toISOString(),
+      }));
+      await supabase.from('kelompok').upsert(dbRows, { onConflict: 'id' });
     } catch (err) {
       console.error('Error saving kelompok to Supabase:', err);
     }
@@ -94,7 +132,25 @@ export const supabaseRepository = {
       if (error || !data || data.length === 0) {
         return SEED_JAMAAH;
       }
-      return data as JamaahRecord[];
+      return data.map((row: any) => ({
+        id: row.id,
+        nij: row.nij || '',
+        nama_lengkap: row.nama || '',
+        jenis_kelamin: 'Laki-laki',
+        no_kk: row.no_kk || '',
+        tanggal_lahir: row.tanggal_lahir || '2000-01-01',
+        status_pernikahan: row.status_pernikahan || 'Belum Menikah',
+        status_jenjang: row.status_jenjang || 'Dewasa',
+        is_manual_jenjang: false,
+        dapukan_internal: Array.isArray(row.dapukan_internal) ? row.dapukan_internal : [],
+        dapukan_eksternal: Array.isArray(row.dapukan_eksternal) ? row.dapukan_eksternal : [],
+        daerah_id: 'daerah-01',
+        desa_id: 'desa-01',
+        kelompok_id: row.kelompok_id || 'klp-01',
+        kelompok_kode: 'KLP-01',
+        created_at: row.created_at || new Date().toISOString(),
+        updated_at: row.created_at || new Date().toISOString(),
+      }));
     } catch {
       return SEED_JAMAAH;
     }
@@ -102,7 +158,20 @@ export const supabaseRepository = {
 
   async saveJamaah(records: JamaahRecord[]): Promise<void> {
     try {
-      await supabase.from('jamaah').upsert(records, { onConflict: 'id' });
+      const dbRows = records.map((r) => ({
+        id: r.id,
+        kelompok_id: r.kelompok_id,
+        no_kk: r.no_kk || '',
+        nij: r.nij,
+        nama: r.nama_lengkap,
+        tanggal_lahir: r.tanggal_lahir,
+        status_pernikahan: r.status_pernikahan,
+        status_jenjang: r.status_jenjang,
+        dapukan_internal: r.dapukan_internal || [],
+        dapukan_eksternal: r.dapukan_eksternal || [],
+        created_at: r.created_at || new Date().toISOString(),
+      }));
+      await supabase.from('jamaah').upsert(dbRows, { onConflict: 'id' });
     } catch (err) {
       console.error('Error saving jamaah to Supabase:', err);
     }
@@ -129,10 +198,10 @@ export const supabaseRepository = {
       const internal: string[] = [];
       const eksternal: string[] = [];
       data.forEach((row: any) => {
-        if (row.type === 'internal' || row.jenis === 'internal') {
-          internal.push(row.name || row.nama);
-        } else if (row.type === 'eksternal' || row.jenis === 'eksternal') {
-          eksternal.push(row.name || row.nama);
+        if (row.jenis === 'internal') {
+          internal.push(row.nama);
+        } else if (row.jenis === 'eksternal') {
+          eksternal.push(row.nama);
         }
       });
       return {
@@ -147,11 +216,11 @@ export const supabaseRepository = {
   async saveMasterDapukan(catalog: DapukanCatalog): Promise<void> {
     try {
       const rows: any[] = [];
-      catalog.internal.forEach((name) => {
-        rows.push({ id: `int-${name}`, type: 'internal', name });
+      catalog.internal.forEach((nama) => {
+        rows.push({ id: `int-${nama}`, jenis: 'internal', nama });
       });
-      catalog.eksternal.forEach((name) => {
-        rows.push({ id: `ext-${name}`, type: 'eksternal', name });
+      catalog.eksternal.forEach((nama) => {
+        rows.push({ id: `ext-${nama}`, jenis: 'eksternal', nama });
       });
       await supabase.from('master_dapukan').upsert(rows, { onConflict: 'id' });
     } catch (err) {
@@ -165,7 +234,42 @@ export const supabaseRepository = {
       if (error || !data || data.length === 0) {
         return SEED_SESSIONS;
       }
-      return data as AttendanceSession[];
+      const sessionMap = new Map<string, { tanggal: string; jenjang: any; tingkat_sambung: any; target_ids: string[]; present_ids: string[]; created_at: string }>();
+
+      data.forEach((row: any) => {
+        const key = `${row.tanggal}|${row.jenjang}|${row.tingkat_sambung}`;
+        if (!sessionMap.has(key)) {
+          sessionMap.set(key, {
+            tanggal: row.tanggal,
+            jenjang: row.jenjang,
+            tingkat_sambung: row.tingkat_sambung || 'Kelompok',
+            target_ids: [],
+            present_ids: [],
+            created_at: row.created_at || new Date().toISOString(),
+          });
+        }
+        const sess = sessionMap.get(key)!;
+        sess.target_ids.push(row.jamaah_id);
+        if (row.hadir) {
+          sess.present_ids.push(row.jamaah_id);
+        }
+      });
+
+      const sessions: AttendanceSession[] = Array.from(sessionMap.entries()).map(([, sess], idx) => ({
+        id: `ses-db-${idx}`,
+        tanggal: sess.tanggal,
+        kategori: sess.jenjang,
+        tingkat_sambung: sess.tingkat_sambung,
+        target_jamaah_ids: sess.target_ids,
+        present_jamaah_ids: sess.present_ids,
+        catatan: `Sambung ${sess.tingkat_sambung} ${sess.jenjang}`,
+        daerah_id: 'daerah-01',
+        kelompok_kode: 'DRH-SBY',
+        created_at: sess.created_at,
+        updated_at: sess.created_at,
+      }));
+
+      return sessions.length > 0 ? sessions : SEED_SESSIONS;
     } catch {
       return SEED_SESSIONS;
     }
@@ -173,7 +277,28 @@ export const supabaseRepository = {
 
   async savePresensi(sessions: AttendanceSession[]): Promise<void> {
     try {
-      await supabase.from('presensi').upsert(sessions, { onConflict: 'id' });
+      const rows: any[] = [];
+      sessions.forEach((sess) => {
+        const targetSet = new Set(sess.target_jamaah_ids);
+        const presentSet = new Set(sess.present_jamaah_ids);
+        const allIds = Array.from(new Set([...targetSet, ...presentSet]));
+
+        allIds.forEach((jamaahId) => {
+          rows.push({
+            id: `${sess.id}-${jamaahId}`,
+            tanggal: sess.tanggal,
+            jenjang: sess.kategori,
+            tingkat_sambung: sess.tingkat_sambung,
+            jamaah_id: jamaahId,
+            hadir: presentSet.has(jamaahId),
+            created_at: sess.created_at || new Date().toISOString(),
+          });
+        });
+      });
+
+      if (rows.length > 0) {
+        await supabase.from('presensi').upsert(rows, { onConflict: 'id' });
+      }
     } catch (err) {
       console.error('Error saving presensi to Supabase:', err);
     }
@@ -181,7 +306,7 @@ export const supabaseRepository = {
 
   async deletePresensi(id: string): Promise<void> {
     try {
-      await supabase.from('presensi').delete().eq('id', id);
+      await supabase.from('presensi').delete().like('id', `${id}%`);
     } catch (err) {
       console.error('Error deleting presensi from Supabase:', err);
     }
