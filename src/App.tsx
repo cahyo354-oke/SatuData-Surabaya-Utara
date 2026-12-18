@@ -146,29 +146,7 @@ export default function App() {
     });
   };
 
-  useEffect(() => {
-    if (daerahList.length > 0) supabaseRepository.saveDaerah(daerahList);
-  }, [daerahList]);
 
-  useEffect(() => {
-    if (desaList.length > 0) supabaseRepository.saveDesa(desaList);
-  }, [desaList]);
-
-  useEffect(() => {
-    if (kelompokList.length > 0) supabaseRepository.saveKelompok(kelompokList);
-  }, [kelompokList]);
-
-  useEffect(() => {
-    if (jamaahList.length > 0) supabaseRepository.saveJamaah(jamaahList);
-  }, [jamaahList]);
-
-  useEffect(() => {
-    if (sessions.length > 0) supabaseRepository.savePresensi(sessions);
-  }, [sessions]);
-
-  useEffect(() => {
-    supabaseRepository.saveMasterDapukan(dapukanCatalog);
-  }, [dapukanCatalog]);
 
   const activeDaerah = useMemo(
     () =>
@@ -364,7 +342,7 @@ export default function App() {
     setIsJamaahModalOpen(true);
   };
 
-  const handleSaveJamaah = (data: JamaahSaveInput, existingId?: string) => {
+  const handleSaveJamaah = async (data: JamaahSaveInput, existingId?: string) => {
     const now = new Date().toISOString();
     const targetKlp =
       kelompokList.find((k) => k.id === data.kelompok_id) ||
@@ -372,29 +350,27 @@ export default function App() {
       kelompokList[0];
 
     const resolvedDaerahId = targetKlp?.daerah_id || activeDaerah.id;
-    const resolvedDesaId = targetKlp?.desa_id || activeDesa?.id || 'desa-01';
+    const resolvedDesaId = targetKlp?.desa_id || activeDesa?.id || '00000000-0000-4000-a000-000000000011';
     const resolvedKelompokId = targetKlp?.id || data.kelompok_id;
     const resolvedKelompokKode = targetKlp?.kode || 'KLP-MLT-01';
 
+    let recordToSave: JamaahRecord;
     if (existingId) {
-      setJamaahList((prev) =>
-        prev.map((item) =>
-          item.id === existingId
-            ? {
-                ...item,
-                ...data,
-                daerah_id: resolvedDaerahId,
-                desa_id: resolvedDesaId,
-                kelompok_id: resolvedKelompokId,
-                kelompok_kode: resolvedKelompokKode,
-                updated_at: now,
-              }
-            : item
-        )
-      );
-    } else {
-      const newRecord: JamaahRecord = {
+      const existing = jamaahList.find((j) => j.id === existingId);
+      recordToSave = {
+        ...(existing || ({} as JamaahRecord)),
         ...data,
+        id: existingId,
+        daerah_id: resolvedDaerahId,
+        desa_id: resolvedDesaId,
+        kelompok_id: resolvedKelompokId,
+        kelompok_kode: resolvedKelompokKode,
+        created_at: existing?.created_at || now,
+        updated_at: now,
+      };
+    } else {
+      recordToSave = {
+        ...(data as any),
         id: crypto.randomUUID(),
         daerah_id: resolvedDaerahId,
         desa_id: resolvedDesaId,
@@ -403,15 +379,19 @@ export default function App() {
         created_at: now,
         updated_at: now,
       };
-      setJamaahList((prev) => [newRecord, ...prev]);
     }
+
+    await supabaseRepository.saveJamaah([recordToSave]);
+    const updated = await supabaseRepository.fetchJamaah();
+    setJamaahList(updated);
     setIsJamaahModalOpen(false);
     setEditingJamaah(null);
   };
 
-  const handleDeleteJamaah = (id: string) => {
-    setJamaahList((prev) => prev.filter((item) => item.id !== id));
-    supabaseRepository.deleteJamaah(id);
+  const handleDeleteJamaah = async (id: string) => {
+    await supabaseRepository.deleteJamaah(id);
+    const updated = await supabaseRepository.fetchJamaah();
+    setJamaahList(updated);
   };
 
   const handleAddCustomDapukan = (
@@ -420,16 +400,16 @@ export default function App() {
   ): boolean => {
     const trimmed = name.trim();
     if (!trimmed) return false;
-    setDapukanCatalog((prev) => {
-      const current = prev[type];
-      if (current.some((x) => x.toLowerCase() === trimmed.toLowerCase())) {
-        return prev;
-      }
-      return {
-        ...prev,
-        [type]: [...current, trimmed],
-      };
-    });
+    const current = dapukanCatalog[type];
+    if (current.some((x) => x.toLowerCase() === trimmed.toLowerCase())) {
+      return false;
+    }
+    const nextCatalog = {
+      ...dapukanCatalog,
+      [type]: [...current, trimmed],
+    };
+    setDapukanCatalog(nextCatalog);
+    supabaseRepository.saveMasterDapukan(nextCatalog);
     return true;
   };
 
@@ -477,7 +457,7 @@ export default function App() {
     return activeKelompok?.id || kelompokList[0]?.id || 'klp-01';
   }, [activeRole, activeKelompok, activeDesa, kelompokList]);
 
-  const handleBatchImport = (
+  const handleBatchImport = async (
     candidates: CsvImportCandidate[],
     mode: 'append' | 'upsert'
   ) => {
@@ -490,7 +470,9 @@ export default function App() {
       kelompokList.find((k) => k.id === defaultKelompokForContext) ||
       kelompokList[0];
 
-    candidates.forEach((cand, idx) => {
+    const recordsToSave: JamaahRecord[] = [];
+
+    candidates.forEach((cand) => {
       cand.dapukan_internal.forEach((d) => {
         if (
           !dapukanCatalog.internal.some(
@@ -522,11 +504,14 @@ export default function App() {
           (j) => j.nij.trim().toLowerCase() === cand.nij.trim().toLowerCase()
         );
         if (existingIdx >= 0) {
-          updatedList[existingIdx] = {
-            ...updatedList[existingIdx],
+          const existing = updatedList[existingIdx];
+          const merged: JamaahRecord = {
+            ...existing,
             ...cand,
             updated_at: now,
           };
+          updatedList[existingIdx] = merged;
+          recordsToSave.push(merged);
           return;
         }
       }
@@ -542,19 +527,27 @@ export default function App() {
         updated_at: now,
       };
       updatedList.push(newRecord);
+      recordsToSave.push(newRecord);
     });
 
-    setJamaahList(updatedList);
+    if (recordsToSave.length > 0) {
+      await supabaseRepository.saveJamaah(recordsToSave);
+    }
 
     if (newInternal.size > 0 || newEksternal.size > 0) {
-      setDapukanCatalog((prev) => ({
-        internal: [...prev.internal, ...Array.from(newInternal)],
-        eksternal: [...prev.eksternal, ...Array.from(newEksternal)],
-      }));
+      const nextCatalog = {
+        internal: [...dapukanCatalog.internal, ...Array.from(newInternal)],
+        eksternal: [...dapukanCatalog.eksternal, ...Array.from(newEksternal)],
+      };
+      setDapukanCatalog(nextCatalog);
+      await supabaseRepository.saveMasterDapukan(nextCatalog);
     }
+
+    const fetchedJamaah = await supabaseRepository.fetchJamaah();
+    setJamaahList(fetchedJamaah);
   };
 
-  const handleSaveSession = (payload: {
+  const handleSaveSession = async (payload: {
     tanggal: string;
     kategori: PengajianCategory;
     tingkat_sambung: TingkatSambung;
@@ -578,75 +571,64 @@ export default function App() {
         ? activeDesa?.kode || 'DS-MLT'
         : activeKelompok?.kode || 'KLP-MLT-01';
 
-    setSessions((prev) => {
-      const existingIdx = prev.findIndex((s) => {
-        if (
-          s.tanggal !== payload.tanggal ||
-          s.kategori !== payload.kategori ||
-          s.tingkat_sambung !== payload.tingkat_sambung
-        ) {
-          return false;
-        }
-        if (payload.tingkat_sambung === 'Kelompok') {
-          return s.kelompok_id === sessionKelompokId;
-        }
-        if (payload.tingkat_sambung === 'Desa') {
-          return s.desa_id === sessionDesaId;
-        }
-        return s.daerah_id === activeDaerah.id;
-      });
+    const existing = sessions.find((s) => {
+      if (
+        s.tanggal !== payload.tanggal ||
+        s.kategori !== payload.kategori ||
+        s.tingkat_sambung !== payload.tingkat_sambung
+      ) {
+        return false;
+      }
+      if (payload.tingkat_sambung === 'Kelompok') {
+        return s.kelompok_id === sessionKelompokId;
+      }
+      if (payload.tingkat_sambung === 'Desa') {
+        return s.desa_id === sessionDesaId;
+      }
+      return s.daerah_id === activeDaerah.id;
+    });
 
-      if (existingIdx >= 0) {
-        const updated = [...prev];
-        updated[existingIdx] = {
-          ...updated[existingIdx],
+    const sessionToSave: AttendanceSession = existing
+      ? {
+          ...existing,
           ...payload,
           updated_at: now,
+        }
+      : {
+          id: crypto.randomUUID(),
+          ...payload,
+          daerah_id: activeDaerah.id,
+          desa_id: sessionDesaId,
+          kelompok_id: sessionKelompokId,
+          kelompok_kode: sessionKode,
+          created_at: now,
+          updated_at: now,
         };
-        return updated;
-      }
 
-      const created: AttendanceSession = {
-        id: crypto.randomUUID(),
-        ...payload,
-        daerah_id: activeDaerah.id,
-        desa_id: sessionDesaId,
-        kelompok_id: sessionKelompokId,
-        kelompok_kode: sessionKode,
-        created_at: now,
-        updated_at: now,
-      };
-      return [created, ...prev];
-    });
+    await supabaseRepository.savePresensi([sessionToSave]);
+    const fetchedSessions = await supabaseRepository.fetchPresensi();
+    setSessions(fetchedSessions);
   };
 
   // Desa & Kelompok CRUD Handlers
-  const handleSaveKelompok = (
+  const handleSaveKelompok = async (
     data: { kode: string; nama: string; desa_id: string },
     existingId?: string
   ) => {
     const now = new Date().toISOString();
+    let recordToSave: KelompokEntity;
     if (existingId) {
-      setKelompokList((prev) =>
-        prev.map((k) =>
-          k.id === existingId ? { ...k, ...data, updated_at: now } : k
-        )
-      );
-      // Sync kode/desa on existing jamaah
-      setJamaahList((prev) =>
-        prev.map((j) =>
-          j.kelompok_id === existingId
-            ? {
-                ...j,
-                desa_id: data.desa_id,
-                kelompok_kode: data.kode,
-                updated_at: now,
-              }
-            : j
-        )
-      );
+      const existing = kelompokList.find((k) => k.id === existingId);
+      recordToSave = {
+        ...(existing || ({} as KelompokEntity)),
+        ...data,
+        id: existingId,
+        daerah_id: activeDaerah.id,
+        created_at: existing?.created_at || now,
+        updated_at: now,
+      };
     } else {
-      const created: KelompokEntity = {
+      recordToSave = {
         id: crypto.randomUUID(),
         daerah_id: activeDaerah.id,
         desa_id: data.desa_id,
@@ -655,34 +637,40 @@ export default function App() {
         created_at: now,
         updated_at: now,
       };
-      setKelompokList((prev) => [...prev, created]);
+    }
+
+    await supabaseRepository.saveKelompok([recordToSave]);
+    const fetched = await supabaseRepository.fetchKelompok();
+    setKelompokList(fetched);
+  };
+
+  const handleDeleteKelompok = async (id: string) => {
+    await supabaseRepository.deleteKelompok(id);
+    const fetched = await supabaseRepository.fetchKelompok();
+    setKelompokList(fetched);
+    if (activeKelompokId === id && fetched.length > 0) {
+      setActiveKelompokId(fetched[0].id);
     }
   };
 
-  const handleDeleteKelompok = (id: string) => {
-    setKelompokList((prev) => {
-      const next = prev.filter((k) => k.id !== id);
-      if (activeKelompokId === id && next.length > 0) {
-        setActiveKelompokId(next[0].id);
-      }
-      return next;
-    });
-    supabaseRepository.deleteKelompok(id);
-  };
-
-  const handleSaveDesa = (
+  const handleSaveDesa = async (
     data: { kode: string; nama: string },
     existingId?: string
   ) => {
     const now = new Date().toISOString();
+    let recordToSave: DesaEntity;
     if (existingId) {
-      setDesaList((prev) =>
-        prev.map((d) =>
-          d.id === existingId ? { ...d, ...data, updated_at: now } : d
-        )
-      );
+      const existing = desaList.find((d) => d.id === existingId);
+      recordToSave = {
+        ...(existing || ({} as DesaEntity)),
+        ...data,
+        id: existingId,
+        daerah_id: activeDaerah.id,
+        created_at: existing?.created_at || now,
+        updated_at: now,
+      };
     } else {
-      const created: DesaEntity = {
+      recordToSave = {
         id: crypto.randomUUID(),
         daerah_id: activeDaerah.id,
         kode: data.kode,
@@ -690,19 +678,20 @@ export default function App() {
         created_at: now,
         updated_at: now,
       };
-      setDesaList((prev) => [...prev, created]);
     }
+
+    await supabaseRepository.saveDesa([recordToSave]);
+    const fetched = await supabaseRepository.fetchDesa();
+    setDesaList(fetched);
   };
 
-  const handleDeleteDesa = (id: string) => {
-    setDesaList((prev) => {
-      const next = prev.filter((d) => d.id !== id);
-      if (activeDesaId === id && next.length > 0) {
-        setActiveDesaId(next[0].id);
-      }
-      return next;
-    });
-    supabaseRepository.deleteDesa(id);
+  const handleDeleteDesa = async (id: string) => {
+    await supabaseRepository.deleteDesa(id);
+    const fetched = await supabaseRepository.fetchDesa();
+    setDesaList(fetched);
+    if (activeDesaId === id && fetched.length > 0) {
+      setActiveDesaId(fetched[0].id);
+    }
   };
 
   if (!activeRole || !authSession) {
