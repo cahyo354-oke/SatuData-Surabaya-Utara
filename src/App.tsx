@@ -5,6 +5,8 @@ import {
   CsvImportCandidate,
   DaerahEntity,
   DapukanCatalog,
+  DEFAULT_DAPUKAN_EKSTERNAL,
+  DEFAULT_DAPUKAN_INTERNAL,
   DesaEntity,
   JamaahRecord,
   JenjangStatus,
@@ -16,8 +18,14 @@ import {
 } from './types/jamaah';
 import {
   buildAccountCredentials,
+  SEED_DAERAH,
+  SEED_DESA,
+  SEED_KELOMPOK,
+  SEED_JAMAAH,
+  SEED_SESSIONS,
   localRepository,
 } from './services/storage';
+import { supabaseRepository } from './services/supabaseRepository';
 import {
   computeAttendanceAnalytics,
   computeDashboardStats,
@@ -65,22 +73,12 @@ export default function App() {
   });
   const activeRole = authSession?.role ?? null;
 
-  const [daerahList] = useState<DaerahEntity[]>(() =>
-    localRepository.loadDaerah()
-  );
-  const [desaList, setDesaList] = useState<DesaEntity[]>(() =>
-    localRepository.loadDesa()
-  );
-  const [kelompokList, setKelompokList] = useState<KelompokEntity[]>(() =>
-    localRepository.loadKelompok()
-  );
+  const [daerahList, setDaerahList] = useState<DaerahEntity[]>(SEED_DAERAH);
+  const [desaList, setDesaList] = useState<DesaEntity[]>(SEED_DESA);
+  const [kelompokList, setKelompokList] = useState<KelompokEntity[]>(SEED_KELOMPOK);
 
-  const [activeDesaId, setActiveDesaId] = useState<string>(() =>
-    localRepository.loadActiveDesaId(localRepository.loadDesa())
-  );
-  const [activeKelompokId, setActiveKelompokId] = useState<string>(() =>
-    localRepository.loadActiveKelompokId(localRepository.loadKelompok())
-  );
+  const [activeDesaId, setActiveDesaId] = useState<string>('desa-01');
+  const [activeKelompokId, setActiveKelompokId] = useState<string>('klp-01');
 
   const [activeMenu, setActiveMenu] = useState<MenuId>('dashboard');
   const [masterJenjangFilter, setMasterJenjangFilter] = useState<
@@ -91,15 +89,27 @@ export default function App() {
     useState<string>('Semua');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const [jamaahList, setJamaahList] = useState<JamaahRecord[]>(() =>
-    localRepository.loadJamaah(localRepository.loadKelompok())
-  );
-  const [sessions, setSessions] = useState<AttendanceSession[]>(() =>
-    localRepository.loadSessions()
-  );
-  const [dapukanCatalog, setDapukanCatalog] = useState<DapukanCatalog>(() =>
-    localRepository.loadDapukan()
-  );
+  const [jamaahList, setJamaahList] = useState<JamaahRecord[]>(SEED_JAMAAH);
+  const [sessions, setSessions] = useState<AttendanceSession[]>(SEED_SESSIONS);
+  const [dapukanCatalog, setDapukanCatalog] = useState<DapukanCatalog>({
+    internal: [...DEFAULT_DAPUKAN_INTERNAL],
+    eksternal: [...DEFAULT_DAPUKAN_EKSTERNAL],
+  });
+
+  useEffect(() => {
+    supabaseRepository.fetchDaerah().then(setDaerahList);
+    supabaseRepository.fetchDesa().then((res) => {
+      setDesaList(res);
+      if (res.length > 0) setActiveDesaId(res[0].id);
+    });
+    supabaseRepository.fetchKelompok().then((res) => {
+      setKelompokList(res);
+      if (res.length > 0) setActiveKelompokId(res[0].id);
+    });
+    supabaseRepository.fetchJamaah().then(setJamaahList);
+    supabaseRepository.fetchPresensi().then(setSessions);
+    supabaseRepository.fetchMasterDapukan().then(setDapukanCatalog);
+  }, []);
 
   const [isJamaahModalOpen, setIsJamaahModalOpen] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -137,35 +147,27 @@ export default function App() {
   };
 
   useEffect(() => {
-    localRepository.saveDaerah(daerahList);
+    if (daerahList.length > 0) supabaseRepository.saveDaerah(daerahList);
   }, [daerahList]);
 
   useEffect(() => {
-    localRepository.saveDesa(desaList);
+    if (desaList.length > 0) supabaseRepository.saveDesa(desaList);
   }, [desaList]);
 
   useEffect(() => {
-    localRepository.saveKelompok(kelompokList);
+    if (kelompokList.length > 0) supabaseRepository.saveKelompok(kelompokList);
   }, [kelompokList]);
 
   useEffect(() => {
-    localRepository.saveActiveDesaId(activeDesaId);
-  }, [activeDesaId]);
-
-  useEffect(() => {
-    localRepository.saveActiveKelompokId(activeKelompokId);
-  }, [activeKelompokId]);
-
-  useEffect(() => {
-    localRepository.saveJamaah(jamaahList);
+    if (jamaahList.length > 0) supabaseRepository.saveJamaah(jamaahList);
   }, [jamaahList]);
 
   useEffect(() => {
-    localRepository.saveSessions(sessions);
+    if (sessions.length > 0) supabaseRepository.savePresensi(sessions);
   }, [sessions]);
 
   useEffect(() => {
-    localRepository.saveDapukan(dapukanCatalog);
+    supabaseRepository.saveMasterDapukan(dapukanCatalog);
   }, [dapukanCatalog]);
 
   const activeDaerah = useMemo(
@@ -173,7 +175,7 @@ export default function App() {
       daerahList[0] || {
         id: 'daerah-01',
         kode: 'DRH-SBY',
-        nama: 'Daerah Surabaya Timur',
+        nama: 'Daerah Surabaya Utara',
         created_at: '',
         updated_at: '',
       },
@@ -409,6 +411,7 @@ export default function App() {
 
   const handleDeleteJamaah = (id: string) => {
     setJamaahList((prev) => prev.filter((item) => item.id !== id));
+    supabaseRepository.deleteJamaah(id);
   };
 
   const handleAddCustomDapukan = (
@@ -664,6 +667,7 @@ export default function App() {
       }
       return next;
     });
+    supabaseRepository.deleteKelompok(id);
   };
 
   const handleSaveDesa = (
@@ -698,6 +702,7 @@ export default function App() {
       }
       return next;
     });
+    supabaseRepository.deleteDesa(id);
   };
 
   if (!activeRole || !authSession) {

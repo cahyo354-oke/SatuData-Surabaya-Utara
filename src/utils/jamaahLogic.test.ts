@@ -9,6 +9,7 @@ import {
   computeGroupAttendanceSummaries,
   computeKelompokComparisons,
   determineJenjang,
+  filterPengajianParticipants,
   generateAllJamaahCsv,
   generateJamaahTemplateCsv,
   normalizeDateString,
@@ -580,3 +581,43 @@ test('buildAccountCredentials and authenticateRole enforce unique username and p
   });
   assert.equal(drhOk.ok, true);
 });
+
+test('filterPengajianParticipants filters visible list by Gender and Wilayah cleanly', () => {
+  const dewasaSeed = SEED_JAMAAH.filter((j) => j.status_jenjang === 'Dewasa');
+  const allKelompok = filterPengajianParticipants(dewasaSeed, {
+    activeRole: 'kelompok',
+    filterGender: 'Semua',
+  });
+  assert.equal(allKelompok.length, dewasaSeed.length);
+
+  const maleOnly = filterPengajianParticipants(dewasaSeed, {
+    activeRole: 'kelompok',
+    filterGender: 'Laki-laki',
+  });
+  const femaleOnly = filterPengajianParticipants(dewasaSeed, {
+    activeRole: 'kelompok',
+    filterGender: 'Perempuan',
+  });
+  assert.ok(maleOnly.every((j) => j.jenis_kelamin === 'Laki-laki'));
+  assert.ok(femaleOnly.every((j) => j.jenis_kelamin === 'Perempuan'));
+  assert.equal(maleOnly.length + femaleOnly.length, dewasaSeed.length);
+
+  const desaMelatiFemale = filterPengajianParticipants(dewasaSeed, {
+    activeRole: 'daerah',
+    filterDesaId: 'desa-01',
+    filterGender: 'Perempuan',
+  });
+  assert.ok(
+    desaMelatiFemale.every(
+      (j) => j.desa_id === 'desa-01' && j.jenis_kelamin === 'Perempuan'
+    )
+  );
+  assert.ok(desaMelatiFemale.length > 0);
+});
+
+test('SEED_DAERAH and SEED_SESSIONS use Daerah Surabaya Utara naming', () => {
+  assert.equal(SEED_DAERAH[0].nama, 'Daerah Surabaya Utara');
+  const serialized = JSON.stringify({ SEED_DAERAH, SEED_SESSIONS });
+  assert.equal(serialized.includes('Daerah Surabaya Timur'), false);
+});
+

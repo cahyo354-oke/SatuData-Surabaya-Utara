@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Printer } from 'lucide-react';
+import { Download, FileDown, Printer } from 'lucide-react';
 import {
   AttendanceSession,
   DesaEntity,
@@ -19,6 +19,7 @@ import {
   formatTanggalIndonesia,
   generateAttendanceCsv,
 } from '../utils/jamaahLogic';
+import { exportAttendancePdf } from '../utils/pdfReport';
 import { AttendanceAnalyticsSection } from './AttendanceAnalyticsSection';
 
 interface LaporanViewProps {
@@ -206,6 +207,36 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
       ? 'Laporan Kehadiran Daerah'
       : 'Laporan Rekapitulasi Kehadiran';
 
+  const handleExportPdf = () => {
+    const selectedDesaNama =
+      desaId === 'Semua' ? 'Semua Desa' : desaMap.get(desaId)?.nama || desaId;
+    const selectedKlpNama =
+      kelompokId === 'Semua'
+        ? 'Semua Kelompok'
+        : kelompokMap.get(kelompokId)?.nama || kelompokId;
+
+    exportAttendancePdf({
+      pageHeading,
+      scopeTitle,
+      activeRole,
+      startDate,
+      endDate,
+      jenjang,
+      gender,
+      tingkatSambung,
+      desaFilterLabel: selectedDesaNama,
+      kelompokFilterLabel: selectedKlpNama,
+      matchingSessionCount,
+      averagePct,
+      reportAnalytics,
+      desaSummaries,
+      kelompokSummaries,
+      reportRows,
+      desaMap,
+      kelompokMap,
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -219,19 +250,27 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#DCE5E0] bg-white hover:bg-[#F6F8F7] text-sm font-medium text-[#11221B] cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#DCE5E0] bg-white hover:bg-[#F6F8F7] text-sm font-medium text-[#11221B] cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-4 h-4 text-[#14533D]" />
-            <span>Cetak</span>
+            <span>Cetak PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#14533D] hover:bg-[#0F3D2E] text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+          >
+            <FileDown className="w-4 h-4" />
+            <span>Simpan PDF</span>
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
           >
             <Download className="w-4 h-4" />
             <span>Export CSV</span>
@@ -520,13 +559,16 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
       {/* Print Header & Detailed Jama'ah Table */}
       <div className="bg-white border border-[#DCE5E0] rounded-xl p-5 print-container">
         <div className="hidden print:block mb-4 pb-3 border-b border-black">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#14533D]">
+            SatuData Surabaya Utara
+          </p>
           <h2 className="text-xl font-bold">
             {pageHeading} — {scopeTitle}
           </h2>
           <p className="text-xs mt-1">
             Periode: {formatTanggalIndonesia(startDate)} s/d{' '}
-            {formatTanggalIndonesia(endDate)} · Jenjang: {jenjang} · Tingkat:{' '}
-            {tingkatSambung}
+            {formatTanggalIndonesia(endDate)} · Jenjang: {jenjang} · Gender:{' '}
+            {gender} · Tingkat: {tingkatSambung}
           </p>
         </div>
 
@@ -557,8 +599,8 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
           </div>
         </div>
 
-        {/* Desktop Table */}
-        <div className="hidden md:block overflow-x-auto mt-2">
+        {/* Desktop & Print Table */}
+        <div className="hidden md:block print:block overflow-x-auto mt-2">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#DCE5E0] text-xs font-semibold text-[#52665E]">
@@ -665,7 +707,7 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
         </div>
 
         {/* Mobile List */}
-        <div className="md:hidden divide-y divide-[#EEF3F0] mt-2">
+        <div className="md:hidden print:hidden divide-y divide-[#EEF3F0] mt-2">
           {reportRows.length === 0 ? (
             <p className="py-8 text-center text-sm text-[#52665E]">
               Belum ada data peserta untuk filter yang dipilih.

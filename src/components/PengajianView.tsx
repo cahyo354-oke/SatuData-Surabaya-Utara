@@ -3,6 +3,7 @@ import { Check, CheckCircle2 } from 'lucide-react';
 import {
   AttendanceSession,
   DesaEntity,
+  Gender,
   JamaahRecord,
   KelompokEntity,
   PENGAJIAN_CATEGORIES,
@@ -13,6 +14,7 @@ import {
 } from '../types/jamaah';
 import {
   calculateAge,
+  filterPengajianParticipants,
   formatTanggalIndonesia,
   getEffectiveJenjang,
 } from '../utils/jamaahLogic';
@@ -70,14 +72,16 @@ export const PengajianView: React.FC<PengajianViewProps> = ({
   const [presentIds, setPresentIds] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState('');
 
-  // Lightweight view filters for Desa & Daerah panitia
+  // Lightweight view filters for panitia (Desa/Kelompok + Gender)
   const [filterDesaId, setFilterDesaId] = useState<string>('Semua');
   const [filterKelompokId, setFilterKelompokId] = useState<string>('Semua');
+  const [filterGender, setFilterGender] = useState<'Semua' | Gender>('Semua');
 
   useEffect(() => {
     setTingkatSambung(defaultTingkat);
     setFilterDesaId('Semua');
     setFilterKelompokId('Semua');
+    setFilterGender('Semua');
   }, [activeRole, defaultTingkat]);
 
   const desaMap = useMemo(
@@ -120,26 +124,15 @@ export const PengajianView: React.FC<PengajianViewProps> = ({
       .sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap, 'id'));
   }, [jamaahList, kategori]);
 
-  // Daftar peserta yang sedang ditampilkan di checklist (setelah filter Desa / Kelompok opsional)
+  // Daftar peserta yang sedang ditampilkan di checklist (setelah filter Desa / Kelompok / Gender opsional)
   const visibleJamaah = useMemo(() => {
-    return matchingJamaah.filter((item) => {
-      if (
-        activeRole === 'daerah' &&
-        filterDesaId !== 'Semua' &&
-        item.desa_id !== filterDesaId
-      ) {
-        return false;
-      }
-      if (
-        activeRole !== 'kelompok' &&
-        filterKelompokId !== 'Semua' &&
-        item.kelompok_id !== filterKelompokId
-      ) {
-        return false;
-      }
-      return true;
+    return filterPengajianParticipants(matchingJamaah, {
+      activeRole,
+      filterDesaId,
+      filterKelompokId,
+      filterGender,
     });
-  }, [matchingJamaah, activeRole, filterDesaId, filterKelompokId]);
+  }, [matchingJamaah, activeRole, filterDesaId, filterKelompokId, filterGender]);
 
   // Cek apakah sudah ada sesi tersimpan pada tanggal + kategori + tingkat + scope yang sama
   const existingSession = useMemo(() => {
@@ -363,37 +356,37 @@ export const PengajianView: React.FC<PengajianViewProps> = ({
             </div>
           </div>
 
-          {/* Panitia Filter Bar for Desa & Daerah */}
-          {activeRole !== 'kelompok' && (
-            <div className="pt-3 border-t border-[#EBF0ED] flex flex-col sm:flex-row sm:items-center gap-3">
-              <span className="text-xs font-semibold text-[#52665E] whitespace-nowrap">
-                Filter Daftar Absen:
-              </span>
-              <div className="flex flex-wrap items-center gap-3 flex-1">
-                {activeRole === 'daerah' && (
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor="presensi-filter-desa"
-                      className="text-xs text-[#52665E]"
-                    >
-                      Desa:
-                    </label>
-                    <select
-                      id="presensi-filter-desa"
-                      value={filterDesaId}
-                      onChange={(e) => handleDesaFilterChange(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg border border-[#CBD8D1] text-xs bg-white focus:outline-none focus:border-[#14533D]"
-                    >
-                      <option value="Semua">Semua Desa</option>
-                      {desaList.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.nama}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+          {/* Filter Daftar Absen (Wilayah + Gender untuk seluruh peran) */}
+          <div className="pt-3 border-t border-[#EBF0ED] flex flex-col sm:flex-row sm:items-center gap-3">
+            <span className="text-xs font-semibold text-[#52665E] whitespace-nowrap">
+              Filter Daftar Absen:
+            </span>
+            <div className="flex flex-wrap items-center gap-3 flex-1">
+              {activeRole === 'daerah' && (
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="presensi-filter-desa"
+                    className="text-xs text-[#52665E]"
+                  >
+                    Desa:
+                  </label>
+                  <select
+                    id="presensi-filter-desa"
+                    value={filterDesaId}
+                    onChange={(e) => handleDesaFilterChange(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-[#CBD8D1] text-xs bg-white focus:outline-none focus:border-[#14533D]"
+                  >
+                    <option value="Semua">Semua Desa</option>
+                    {desaList.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
+              {activeRole !== 'kelompok' && (
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor="presensi-filter-kelompok"
@@ -415,16 +408,47 @@ export const PengajianView: React.FC<PengajianViewProps> = ({
                     ))}
                   </select>
                 </div>
+              )}
 
-                {(filterDesaId !== 'Semua' || filterKelompokId !== 'Semua') && (
-                  <span className="text-xs font-mono text-[#14533D] tabular-nums">
-                    Menampilkan {visibleJamaah.length} dari {totalPeserta}{' '}
-                    peserta
-                  </span>
-                )}
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#52665E]">Gender:</span>
+                <div
+                  role="group"
+                  aria-label="Filter Gender"
+                  className="inline-flex rounded-lg border border-[#CBD8D1] bg-[#F6F8F7] p-0.5"
+                >
+                  {(['Semua', 'Laki-laki', 'Perempuan'] as const).map(
+                    (gOpt) => {
+                      const isActive = filterGender === gOpt;
+                      return (
+                        <button
+                          key={gOpt}
+                          type="button"
+                          onClick={() => setFilterGender(gOpt)}
+                          aria-pressed={isActive}
+                          className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                            isActive
+                              ? 'bg-[#14533D] text-white'
+                              : 'text-[#52665E] hover:text-[#11221B]'
+                          }`}
+                        >
+                          {gOpt}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
               </div>
+
+              {(filterDesaId !== 'Semua' ||
+                filterKelompokId !== 'Semua' ||
+                filterGender !== 'Semua') && (
+                <span className="text-xs font-mono text-[#14533D] tabular-nums">
+                  Menampilkan {visibleJamaah.length} dari {totalPeserta} peserta
+                </span>
+              )}
             </div>
-          )}
+          </div>
         </section>
 
         {/* Live Counters & Checklist */}
@@ -498,8 +522,12 @@ export const PengajianView: React.FC<PengajianViewProps> = ({
                 </>
               ) : (
                 <>
-                  Tidak ada peserta jenjang <strong>{kategori}</strong> pada
-                  filter Desa / Kelompok yang dipilih.
+                  Tidak ada peserta jenjang <strong>{kategori}</strong> untuk
+                  filter{' '}
+                  {filterGender !== 'Semua'
+                    ? `Gender ${filterGender}`
+                    : 'wilayah'}{' '}
+                  yang dipilih.
                 </>
               )}
             </div>

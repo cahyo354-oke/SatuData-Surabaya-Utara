@@ -1155,3 +1155,44 @@ export function computeAttendanceAnalytics(
     groupRates,
   };
 }
+
+export function filterPengajianParticipants(
+  matchingJamaah: JamaahRecord[],
+  options: {
+    activeRole: RoleLevel;
+    filterDesaId?: string;
+    filterKelompokId?: string;
+    filterGender?: 'Semua' | Gender;
+  }
+): JamaahRecord[] {
+  const {
+    activeRole,
+    filterDesaId = 'Semua',
+    filterKelompokId = 'Semua',
+    filterGender = 'Semua',
+  } = options;
+
+  return matchingJamaah.filter((item) => {
+    if (
+      activeRole === 'daerah' &&
+      filterDesaId !== 'Semua' &&
+      item.desa_id !== filterDesaId
+    ) {
+      return false;
+    }
+    if (
+      activeRole !== 'kelompok' &&
+      filterKelompokId !== 'Semua' &&
+      item.kelompok_id !== filterKelompokId
+    ) {
+      return false;
+    }
+    if (
+      filterGender !== 'Semua' &&
+      (item.jenis_kelamin || 'Laki-laki') !== filterGender
+    ) {
+      return false;
+    }
+    return true;
+  });
+}

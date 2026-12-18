@@ -55,7 +55,7 @@ export const SEED_DAERAH: DaerahEntity[] = [
   {
     id: 'daerah-01',
     kode: 'DRH-SBY',
-    nama: 'Daerah Surabaya Timur',
+    nama: 'Daerah Surabaya Utara',
     created_at: '2026-01-01T08:00:00.000Z',
     updated_at: '2026-01-01T08:00:00.000Z',
   },
@@ -653,7 +653,7 @@ export const SEED_SESSIONS: AttendanceSession[] = [
     tingkat_sambung: 'Daerah',
     target_jamaah_ids: ['jm-006', 'jm-009', 'jm-013', 'jm-018'],
     present_jamaah_ids: ['jm-006', 'jm-009', 'jm-013'],
-    catatan: 'Sambung Muda-Mudi se-Daerah Surabaya Timur',
+    catatan: 'Sambung Muda-Mudi se-Daerah Surabaya Utara',
     daerah_id: 'daerah-01',
     desa_id: undefined,
     kelompok_id: undefined,
@@ -711,7 +711,19 @@ export const localRepository = {
       safeWriteJson(STORAGE_KEYS.DAERAH, SEED_DAERAH);
       return SEED_DAERAH;
     }
-    return safeReadJson<DaerahEntity[]>(STORAGE_KEYS.DAERAH, SEED_DAERAH);
+    const parsed = safeReadJson<DaerahEntity[]>(STORAGE_KEYS.DAERAH, SEED_DAERAH);
+    let changed = false;
+    const migrated = parsed.map((d) => {
+      if (d.nama.trim() === 'Daerah Surabaya Timur') {
+        changed = true;
+        return { ...d, nama: 'Daerah Surabaya Utara' };
+      }
+      return d;
+    });
+    if (changed) {
+      safeWriteJson(STORAGE_KEYS.DAERAH, migrated);
+    }
+    return migrated;
   },
 
   saveDaerah(records: DaerahEntity[]): void {
@@ -836,16 +848,32 @@ export const localRepository = {
       STORAGE_KEYS.SESSIONS,
       SEED_SESSIONS
     );
-    return parsed.map((s) => ({
-      ...s,
-      daerah_id: s.daerah_id || 'daerah-01',
-      desa_id:
-        s.tingkat_sambung === 'Daerah' ? undefined : s.desa_id || 'desa-01',
-      kelompok_id:
-        s.tingkat_sambung === 'Kelompok'
-          ? s.kelompok_id || 'klp-01'
-          : s.kelompok_id,
-    }));
+    let changed = false;
+    const migrated = parsed.map((s) => {
+      let nextCatatan = s.catatan;
+      if (nextCatatan && nextCatatan.includes('Daerah Surabaya Timur')) {
+        nextCatatan = nextCatatan.replace(
+          /Daerah Surabaya Timur/g,
+          'Daerah Surabaya Utara'
+        );
+        changed = true;
+      }
+      return {
+        ...s,
+        catatan: nextCatatan,
+        daerah_id: s.daerah_id || 'daerah-01',
+        desa_id:
+          s.tingkat_sambung === 'Daerah' ? undefined : s.desa_id || 'desa-01',
+        kelompok_id:
+          s.tingkat_sambung === 'Kelompok'
+            ? s.kelompok_id || 'klp-01'
+            : s.kelompok_id,
+      };
+    });
+    if (changed) {
+      safeWriteJson(STORAGE_KEYS.SESSIONS, migrated);
+    }
+    return migrated;
   },
 
   saveSessions(sessions: AttendanceSession[]): void {
@@ -950,6 +978,14 @@ export const localRepository = {
         typeof parsed.username === 'string' &&
         parsed.username.length > 0
       ) {
+        if (parsed.displayName === 'Daerah Surabaya Timur') {
+          const updatedSession: AuthSession = {
+            ...parsed,
+            displayName: 'Daerah Surabaya Utara',
+          };
+          safeWriteJson(STORAGE_KEYS.AUTH_SESSION, updatedSession);
+          return updatedSession;
+        }
         return parsed;
       }
       return null;
